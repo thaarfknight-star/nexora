@@ -19,6 +19,14 @@ fn default_liquid_glass_style() -> String {
     "clear".into()
 }
 
+fn default_island_mode_preference() -> String {
+    "auto".into()
+}
+
+fn default_fullscreen_behavior() -> String {
+    "focus".into()
+}
+
 fn default_always_on_top() -> bool {
     true
 }
@@ -185,6 +193,16 @@ pub struct NexoraSettings {
     /// or `"refraction"` (Clear + Desktop wallpaper refraction beta on bezel ring).
     #[serde(default = "default_liquid_glass_style")]
     pub liquid_glass_style: String,
+    /// Dynamic Island 2.0 mode preference: `"auto"`, `"compact"`, `"media"`,
+    /// `"system"`, `"focus"`, or `"custom"`.
+    #[serde(default = "default_island_mode_preference")]
+    pub island_mode_preference: String,
+    /// Suppress non-critical NEXORA toast notifications during Gaming/Focus mode.
+    #[serde(default = "default_true")]
+    pub focus_suppress_notifications: bool,
+    /// Fullscreen application behavior: `"focus"` (minimal metrics), `"hide"`, or `"keep"`.
+    #[serde(default = "default_fullscreen_behavior")]
+    pub fullscreen_behavior: String,
 }
 
 impl Default for NexoraSettings {
@@ -228,6 +246,9 @@ pub fn defaults() -> NexoraSettings {
         island_show_engine_dubbing: true,
         liquid_glass_quality: default_liquid_glass_quality(),
         liquid_glass_style: default_liquid_glass_style(),
+        island_mode_preference: default_island_mode_preference(),
+        focus_suppress_notifications: true,
+        fullscreen_behavior: default_fullscreen_behavior(),
     }
 }
 
@@ -302,6 +323,15 @@ impl NexoraSettings {
         }
         if !matches!(self.liquid_glass_style.as_str(), "clear" | "refraction") {
             self.liquid_glass_style = default_liquid_glass_style();
+        }
+        if !matches!(
+            self.island_mode_preference.as_str(),
+            "auto" | "compact" | "media" | "system" | "focus" | "custom"
+        ) {
+            self.island_mode_preference = default_island_mode_preference();
+        }
+        if !matches!(self.fullscreen_behavior.as_str(), "focus" | "hide" | "keep") {
+            self.fullscreen_behavior = default_fullscreen_behavior();
         }
         self
     }
@@ -440,6 +470,9 @@ mod tests {
             island_show_engine_dubbing: true,
             liquid_glass_quality: "medium".into(),
             liquid_glass_style: "refraction".into(),
+            island_mode_preference: "system".into(),
+            focus_suppress_notifications: false,
+            fullscreen_behavior: "hide".into(),
             language: "fa".into(),
             island_hotkey: "Ctrl+Alt+N".into(),
         };
@@ -497,6 +530,9 @@ mod tests {
                 island_show_engine_dubbing: true,
                 liquid_glass_quality: "high".into(),
                 liquid_glass_style: "clear".into(),
+                island_mode_preference: "auto".into(),
+                focus_suppress_notifications: true,
+                fullscreen_behavior: "focus".into(),
                 language: "en".into(),
                 island_hotkey: "Alt+Space".into(),
             }
@@ -548,6 +584,9 @@ mod tests {
             island_show_engine_dubbing: true,
             liquid_glass_quality: "high".into(),
             liquid_glass_style: "clear".into(),
+            island_mode_preference: "auto".into(),
+            focus_suppress_notifications: true,
+            fullscreen_behavior: "focus".into(),
             language: "en".into(),
             island_hotkey: "Alt+Space".into(),
         };
@@ -592,6 +631,9 @@ mod tests {
             island_show_engine_dubbing: true,
             liquid_glass_quality: "high".into(),
             liquid_glass_style: "clear".into(),
+            island_mode_preference: "auto".into(),
+            focus_suppress_notifications: true,
+            fullscreen_behavior: "focus".into(),
             island_hotkey: "not-a-key".into(),
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
@@ -634,6 +676,9 @@ mod tests {
             island_show_engine_dubbing: true,
             liquid_glass_quality: "high".into(),
             liquid_glass_style: "clear".into(),
+            island_mode_preference: "auto".into(),
+            focus_suppress_notifications: true,
+            fullscreen_behavior: "focus".into(),
             language: "de".into(),
             island_hotkey: "Alt+Space".into(),
         };

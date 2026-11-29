@@ -1,8 +1,8 @@
 use tauri::Emitter;
 
 use crate::{
-    island, media, notifications, settings, stats, taskbar, taskbar_content, tray, updater,
-    wallpaper, watchdog,
+    adaptive, island, media, notifications, settings, stats, taskbar, taskbar_content, tray,
+    updater, wallpaper, watchdog,
 };
 
 /// Only `"main"` and `"settings"` windows may invoke privileged commands
@@ -55,6 +55,11 @@ pub fn get_desktop_wallpaper(window: tauri::Window) -> wallpaper::DesktopWallpap
         };
     }
     wallpaper::collect_for_window(&window)
+}
+
+#[tauri::command]
+pub fn get_foreground_context() -> adaptive::ForegroundContext {
+    adaptive::current_foreground_context()
 }
 
 #[tauri::command]

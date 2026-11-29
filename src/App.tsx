@@ -2,6 +2,7 @@ import { check as checkPluginUpdate } from "@tauri-apps/plugin-updater";
 import { latestReleaseNote } from "./releaseNotes";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopWallpaperRefraction, LiquidGlass, type LiquidGlassQuality, type LiquidGlassStyle, useEffectiveLiquidGlassQuality } from "./LiquidGlass";
+import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference, resolveIslandMode } from "./components/island/IslandModeController";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -93,6 +94,9 @@ interface NexoraSettings {
   island_show_engine_dubbing?: boolean;
   liquid_glass_quality?: LiquidGlassQuality;
   liquid_glass_style?: LiquidGlassStyle;
+  island_mode_preference?: IslandModePreference;
+  focus_suppress_notifications?: boolean;
+  fullscreen_behavior?: "focus" | "hide" | "keep";
 }
 
 interface SystemStats {
@@ -102,6 +106,11 @@ interface SystemStats {
   gpu_percent?: number;
   net_up_kbps?: number;
   net_down_kbps?: number;
+  gpu_mem_used_mb?: number | null;
+  gpu_mem_total_mb?: number | null;
+  gpu_temp_c?: number | null;
+  battery_percent?: number | null;
+  battery_charging?: boolean | null;
 }
 
 interface MediaInfo {
@@ -836,6 +845,22 @@ function IslandApp() {
   };
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  useEffect(() => {
+    const newest = notifications[0];
+    if (!newest) return;
+    if (lastNotifIdRef.current === null) {
+      lastNotifIdRef.current = newest.id;
+      return;
+    }
+    if (newest.id !== lastNotifIdRef.current) {
+      lastNotifIdRef.current = newest.id;
+      setToastNotif(newest);
+      const timer = window.setTimeout(() => {
+        setToastNotif((cur) => (cur?.id === newest.id ? null : cur));
+      }, 5000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [notifications]);
   const [liveSubActive, setLiveSubActive] = useState(false);
   const [islandTranslateStatus, setIslandTranslateStatus] =
     useState<TranslateEngineStatus | null>(null);
@@ -880,6 +905,76 @@ function IslandApp() {
   const lgStyle: LiquidGlassStyle =
     settings?.liquid_glass_style === "refraction" ? "refraction" : "clear";
   const islandPillRef = useRef<HTMLElement | null>(null);
+  const [foregroundCtx, setForegroundCtx] = useState<ForegroundContext | null>(null);
+  const [toastNotif, setToastNotif] = useState<NotificationItem | null>(null);
+  const lastNotifIdRef = useRef<string | null>(null);
+
+  // Poll read-only foreground app & fullscreen context only while island is visible.
+  useEffect(() => {
+    if (visible === "hidden") return;
+    let alive = true;
+    const pollFg = () => {
+      invoke<ForegroundContext>("get_foreground_context")
+        .then((ctx) => {
+          if (alive) setForegroundCtx(ctx);
+        })
+        .catch(() => {});
+    };
+    pollFg();
+    const id = window.setInterval(pollFg, 3000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [visible]);
+
+  const islandModePref: IslandModePreference =
+    settings?.island_mode_preference === "compact" ||
+    settings?.island_mode_preference === "media" ||
+    settings?.island_mode_preference === "system" ||
+    settings?.island_mode_preference === "focus" ||
+    settings?.island_mode_preference === "custom"
+      ? settings.island_mode_preference
+      : "auto";
+
+  const fullscreenBehavior: "focus" | "hide" | "keep" =
+    settings?.fullscreen_behavior === "hide" ||
+    settings?.fullscreen_behavior === "keep"
+      ? settings.fullscreen_behavior
+      : "focus";
+
+  const resolvedIsland = useMemo(
+    () =>
+      resolveIslandMode({
+        visible,
+        preference: islandModePref,
+        mediaPlaying: Boolean(media?.playing),
+        mediaSource: media?.source_app,
+        foreground: foregroundCtx,
+        fullscreenBehavior,
+        hasActiveToast: Boolean(toastNotif),
+        focusSuppressNotifications: settings?.focus_suppress_notifications ?? true,
+      }),
+    [
+      visible,
+      islandModePref,
+      media?.playing,
+      media?.source_app,
+      foregroundCtx,
+      fullscreenBehavior,
+      toastNotif,
+      settings?.focus_suppress_notifications,
+    ],
+  );
+
+  const setIslandModePreference = (nextPref: IslandModePreference) => {
+    if (!settings) return;
+    const updated: NexoraSettings = { ...settings, island_mode_preference: nextPref };
+    setSettings(updated);
+    invoke<NexoraSettings>("set_settings", { settings: updated })
+      .then(setSettings)
+      .catch(() => {});
+  };
 
   // Browser-only visual test harness (completely inactive inside Tauri runtime).
   useEffect(() => {
@@ -1796,6 +1891,166 @@ function IslandApp() {
               height={28}
             />
           </div>
+          {visible === "compact" && resolvedIsland.mode === "notification" && toastNotif ? (
+            <div className="nx-island-notif-mode">
+              <div
+                className="nx-notif-toast-copy"
+                onClick={() => {
+                  setToastNotif(null);
+                  openNotificationsTab();
+                }}
+              >
+                <div className="nx-notif-toast-title">{toastNotif.title}</div>
+                {toastNotif.body && (
+                  <div className="nx-notif-toast-body">{toastNotif.body}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => setToastNotif(null)}
+              >
+                ✕
+              </button>
+            </div>
+          ) : visible === "compact" && resolvedIsland.mode === "focus" ? (
+            <div className="nx-island-focus-mode">
+              <span className="nx-focus-pill">
+                <span className="nx-focus-dot" aria-hidden="true" />
+                <span>{resolvedIsland.reason}</span>
+              </span>
+              <div className="nx-focus-metrics">
+                <span>CPU {stats ? `${Math.round(stats.cpu_percent)}%` : "—"}</span>
+                <span>
+                  GPU{" "}
+                  {stats?.gpu_percent != null
+                    ? `${Math.round(stats.gpu_percent)}%`
+                    : "—"}
+                </span>
+                {stats?.gpu_temp_c != null && <span>{stats.gpu_temp_c}°C</span>}
+              </div>
+            </div>
+          ) : visible === "compact" && resolvedIsland.mode === "media" && media ? (
+            <div className="nx-island-media-mode">
+              <div className="nx-media-meta" onClick={toggleExpand} style={{ cursor: "pointer" }}>
+                {media.cover_art && (
+                  <img className="nx-media-art" src={media.cover_art} alt="" />
+                )}
+                <div className="nx-media-text">
+                  <div className="nx-media-title">{media.title || "Now Playing"}</div>
+                  <div className="nx-media-artist">
+                    {media.artist || media.source_app || "Media"}
+                  </div>
+                </div>
+              </div>
+              <div className="nx-media-controls">
+                <LiquidGlass
+                  as="button"
+                  type="button"
+                  enabled={isLiquidGlass}
+                  quality={lgQuality}
+                  round
+                  scale={94}
+                  className="compact-media-btn"
+                  onClick={() => sendMediaCommand("media_previous")}
+                  title="Previous"
+                  aria-label="Previous"
+                >
+                  <SvgPrev size={12} />
+                </LiquidGlass>
+                <LiquidGlass
+                  as="button"
+                  type="button"
+                  enabled={isLiquidGlass}
+                  quality={lgQuality}
+                  round
+                  scale={94}
+                  className="compact-media-btn"
+                  onClick={() =>
+                    sendMediaCommand(media.playing ? "media_pause" : "media_play")
+                  }
+                  title={media.playing ? t(language, "mediaPause") : t(language, "mediaPlay")}
+                  aria-label={media.playing ? t(language, "mediaPause") : t(language, "mediaPlay")}
+                >
+                  {media.playing ? <SvgPause size={12} /> : <SvgPlay size={12} />}
+                </LiquidGlass>
+                <LiquidGlass
+                  as="button"
+                  type="button"
+                  enabled={isLiquidGlass}
+                  quality={lgQuality}
+                  round
+                  scale={94}
+                  className="compact-media-btn"
+                  onClick={() => sendMediaCommand("media_next")}
+                  title="Next"
+                  aria-label="Next"
+                >
+                  <SvgNext size={12} />
+                </LiquidGlass>
+              </div>
+            </div>
+          ) : visible === "compact" && resolvedIsland.mode === "system" ? (
+            <div className="nx-island-system-mode">
+              <div className="nx-sys-bars">
+                <div className="nx-sys-bar-item">
+                  <span className="nx-sys-bar-label">CPU</span>
+                  <div className="nx-sys-bar-track">
+                    <div
+                      className="nx-sys-bar-fill"
+                      style={{
+                        width: `${Math.round(stats?.cpu_percent ?? 0)}%`,
+                        background: "#38bdf8",
+                      }}
+                    />
+                  </div>
+                  <span className="nx-sys-bar-val">
+                    {stats ? `${Math.round(stats.cpu_percent)}%` : "—"}
+                  </span>
+                </div>
+                <div className="nx-sys-bar-item">
+                  <span className="nx-sys-bar-label">RAM</span>
+                  <div className="nx-sys-bar-track">
+                    <div
+                      className="nx-sys-bar-fill"
+                      style={{
+                        width: `${Math.round(stats?.memory_percent ?? 0)}%`,
+                        background: "#a78bfa",
+                      }}
+                    />
+                  </div>
+                  <span className="nx-sys-bar-val">
+                    {stats ? `${Math.round(stats.memory_percent)}%` : "—"}
+                  </span>
+                </div>
+                <div className="nx-sys-bar-item">
+                  <span className="nx-sys-bar-label">GPU</span>
+                  <div className="nx-sys-bar-track">
+                    <div
+                      className="nx-sys-bar-fill"
+                      style={{
+                        width: `${Math.round(stats?.gpu_percent ?? 0)}%`,
+                        background: "#34d399",
+                      }}
+                    />
+                  </div>
+                  <span className="nx-sys-bar-val">
+                    {stats?.gpu_percent != null ? `${Math.round(stats.gpu_percent)}%` : "—"}
+                  </span>
+                </div>
+              </div>
+              <div className="nx-sys-extra">
+                {stats?.gpu_temp_c != null && <span>{stats.gpu_temp_c}°C</span>}
+                {stats?.battery_percent != null && (
+                  <span>
+                    {stats.battery_charging ? "⚡" : ""}
+                    {stats.battery_percent}%
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
           {((settings?.island_show_start ?? true) ||
             (settings?.island_show_apps ?? true)) && (
             <>
@@ -2152,6 +2407,8 @@ function IslandApp() {
           >
             <SvgGear size={15} />
           </LiquidGlass>
+            </>
+          )}
           {visible === "expanded" && (
             <button
               type="button"
@@ -2285,6 +2542,21 @@ function IslandApp() {
               </div>
             ) : (
               <>
+            <div className="nx-mode-bar" role="group" aria-label="Island Mode">
+              <div className="nx-mode-pills">
+                {ISLAND_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`nx-mode-pill${islandModePref === opt.id ? " active" : ""}`}
+                    onClick={() => setIslandModePreference(opt.id)}
+                  >
+                    {opt.label[language]}
+                  </button>
+                ))}
+              </div>
+              <span className="nx-mode-reason">{resolvedIsland.reason}</span>
+            </div>
             <div
               className="island-tabs"
               role="tablist"
@@ -2678,6 +2950,24 @@ function IslandApp() {
                     </span>
                   </LiquidGlass>
                 </div>
+                {(stats?.gpu_mem_used_mb != null ||
+                  stats?.gpu_temp_c != null ||
+                  stats?.battery_percent != null) && (
+                  <div className="net-speed" style={{ marginTop: 4, opacity: 0.9 }}>
+                    {stats.gpu_mem_used_mb != null && stats.gpu_mem_total_mb != null && (
+                      <span>
+                        VRAM {stats.gpu_mem_used_mb}/{stats.gpu_mem_total_mb} MB
+                      </span>
+                    )}
+                    {stats.gpu_temp_c != null && <span>GPU {stats.gpu_temp_c}°C</span>}
+                    {stats.battery_percent != null && (
+                      <span>
+                        Battery {stats.battery_percent}%
+                        {stats.battery_charging ? " ⚡" : ""}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="net-speed">
                   <span
                     title={
@@ -3693,6 +3983,9 @@ function SettingsView() {
         island_show_engine_dubbing: true,
         liquid_glass_quality: "high",
         liquid_glass_style: "clear",
+        island_mode_preference: "auto",
+        focus_suppress_notifications: true,
+        fullscreen_behavior: "focus",
       });
     }
   };
