@@ -1574,8 +1574,8 @@ function IslandApp() {
   // design's picks, in its order; Neon Glass reads as preselected
   // because it is the default theme (theme state starts there).
   const ONBOARDING_THEMES: ThemeId[] = [
-    "neon-glass",
-    "obsidian",
+    "midnight",
+    "graphite",
     "aurora",
     "liquid-glass",
   ];
@@ -3665,11 +3665,11 @@ function SettingsView() {
     // auto-hide on, always-on-top on, blur and radius unset (theme),
     // 24-hour clock, no seconds, short date, 3s poll, auto speed
     // unit, percent with %, English.
-    applyTheme("neon-glass");
+    applyTheme("midnight");
     if (settings) {
       saveSettings({
         ...settings,
-        theme: "neon-glass",
+        theme: "midnight",
         auto_hide_taskbar: false,
         always_on_top: true,
         island_blur_px: null,

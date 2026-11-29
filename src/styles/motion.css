@@ -1,0 +1,59 @@
+/* ==========================================================================
+   NEXORA 2.0 — Unified Motion System
+   Smooth, short, purposeful transitions with reduced-motion respect.
+   ========================================================================== */
+
+:root {
+  --nx-dur-instant: 110ms;
+  --nx-dur-fast: 170ms;
+  --nx-dur-med: 260ms;
+  --nx-dur-slow: 380ms;
+
+  --nx-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --nx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --nx-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+@keyframes nx-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nx-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.nx-anim-fade-up {
+  animation: nx-fade-up var(--nx-dur-med) var(--nx-ease-out) both;
+}
+
+.nx-anim-scale-in {
+  animation: nx-scale-in var(--nx-dur-fast) var(--nx-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nx-dur-instant: 1ms;
+    --nx-dur-fast: 1ms;
+    --nx-dur-med: 1ms;
+    --nx-dur-slow: 1ms;
+  }
+
+  .nx-anim-fade-up,
+  .nx-anim-scale-in {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,68 @@
+/* ==========================================================================
+   NEXORA 2.0 — Design System Tokens
+   Direction: Precision Minimalism + Controlled Liquid Glass
+   ========================================================================== */
+
+:root {
+  /* Brand Palette */
+  --nx-bg-near-black: #090a0f;
+  --nx-bg-graphite: #17181e;
+  --nx-bg-elevated: #1e2029;
+  --nx-bg-surface: rgba(23, 24, 30, 0.88);
+  --nx-bg-surface-hover: rgba(33, 35, 45, 0.92);
+
+  --nx-accent-primary: #713bff;
+  --nx-accent-secondary: #a78bfa;
+  --nx-accent-soft: rgba(113, 59, 255, 0.16);
+  --nx-accent-border: rgba(167, 139, 250, 0.34);
+
+  --nx-text-primary: #f4f2ff;
+  --nx-text-secondary: #a6a1b8;
+  --nx-text-muted: #76728a;
+
+  /* Semantic Status */
+  --nx-success: #34d399;
+  --nx-warning: #fbbf24;
+  --nx-danger: #f87171;
+  --nx-info: #38bdf8;
+
+  /* Borders & Hairlines */
+  --nx-border-subtle: rgba(244, 242, 255, 0.08);
+  --nx-border-default: rgba(244, 242, 255, 0.14);
+  --nx-border-strong: rgba(244, 242, 255, 0.24);
+
+  /* Typography Scale */
+  --nx-font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --nx-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+  --nx-text-xs: 11px;
+  --nx-text-sm: 12.5px;
+  --nx-text-base: 13.5px;
+  --nx-text-md: 15px;
+  --nx-text-lg: 18px;
+  --nx-text-xl: 22px;
+
+  /* 4px Spacing Grid */
+  --nx-space-1: 4px;
+  --nx-space-2: 8px;
+  --nx-space-3: 12px;
+  --nx-space-4: 16px;
+  --nx-space-5: 20px;
+  --nx-space-6: 24px;
+  --nx-space-8: 32px;
+
+  /* Geometry / Corner Radii */
+  --nx-radius-xs: 6px;
+  --nx-radius-sm: 10px;
+  --nx-radius-md: 14px;
+  --nx-radius-lg: 20px;
+  --nx-radius-xl: 28px;
+  --nx-radius-pill: 999px;
+
+  /* Controlled Elevation */
+  --nx-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.24);
+  --nx-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.36);
+  --nx-shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.48);
+
+  /* User-customizable accent override (defaults to Electric Indigo) */
+  --nx-user-accent: var(--nx-accent-primary);
+}

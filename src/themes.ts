@@ -1,69 +1,74 @@
 /**
- * The seven Nexora themes.
+ * NEXORA 2.0 — Reusable Theme Definitions
  *
- * This file is the source of truth for theme ids. The ids are plain
- * strings shared with the backend `theme` field in `NexoraSettings`
- * (see `src-tauri/src/settings.rs`); storing the selected id on disk is
- * owned by the settings-persist work (Main team), so selection is kept
- * in `localStorage` until that lands. Visuals live in `src/index.css`
- * as CSS variables scoped under `:root[data-theme="<id>"]`; this file
- * only carries metadata.
+ * 6 curated themes: Liquid Glass, Midnight, Graphite, Pure Black, Aurora, Minimal.
+ * Legacy v0.1/v0.2 theme IDs (e.g. "neon-glass", "obsidian", "sunset", "forest")
+ * map cleanly via `themeOrDefault` so existing user settings never break.
  */
 export type ThemeId =
-  | "obsidian"
   | "liquid-glass"
-  | "aurora"
-  | "sunset"
   | "midnight"
-  | "forest"
-  | "neon-glass";
+  | "graphite"
+  | "pure-black"
+  | "aurora"
+  | "minimal";
 
 export interface ThemeDefinition {
   id: ThemeId;
   name: string;
   /** Representative color shown in the theme picker swatch. */
   swatch: string;
+  /** Whether the theme uses a light surface palette. */
+  mode: "dark" | "light" | "glass";
 }
 
-export const DEFAULT_THEME_ID: ThemeId = "neon-glass";
+export const DEFAULT_THEME_ID: ThemeId = "midnight";
 
 export const THEMES: readonly ThemeDefinition[] = [
-  {
-    id: "obsidian",
-    name: "Obsidian",
-    swatch: "#38bdf8",
-  },
   {
     id: "liquid-glass",
     name: "Liquid Glass",
     swatch: "#e0f2fe",
+    mode: "glass",
+  },
+  {
+    id: "midnight",
+    name: "Midnight",
+    swatch: "#713bff",
+    mode: "dark",
+  },
+  {
+    id: "graphite",
+    name: "Graphite",
+    swatch: "#17181e",
+    mode: "dark",
+  },
+  {
+    id: "pure-black",
+    name: "Pure Black",
+    swatch: "#000000",
+    mode: "dark",
   },
   {
     id: "aurora",
     name: "Aurora",
     swatch: "#2dd4bf",
+    mode: "dark",
   },
   {
-    id: "sunset",
-    name: "Sunset",
-    swatch: "#fb923c",
-  },
-  {
-    id: "midnight",
-    name: "Midnight",
-    swatch: "#a78bfa",
-  },
-  {
-    id: "forest",
-    name: "Forest",
-    swatch: "#4ade80",
-  },
-  {
-    id: "neon-glass",
-    name: "Neon Glass",
-    swatch: "#a78bfa",
+    id: "minimal",
+    name: "Minimal",
+    swatch: "#f4f5f9",
+    mode: "light",
   },
 ];
+
+const LEGACY_THEME_ALIASES: Record<string, ThemeId> = {
+  "neon-glass": "midnight",
+  obsidian: "graphite",
+  sunset: "midnight",
+  forest: "aurora",
+};
 
 export function isValidThemeId(value: string): value is ThemeId {
   return THEMES.some((theme) => theme.id === value);
@@ -72,9 +77,9 @@ export function isValidThemeId(value: string): value is ThemeId {
 export function themeOrDefault(
   value: string | null | undefined,
 ): ThemeId {
-  return value !== null && value !== undefined && isValidThemeId(value)
-    ? value
-    : DEFAULT_THEME_ID;
+  if (!value) return DEFAULT_THEME_ID;
+  if (isValidThemeId(value)) return value;
+  return LEGACY_THEME_ALIASES[value] ?? DEFAULT_THEME_ID;
 }
 
 export function themeById(id: ThemeId): ThemeDefinition {
