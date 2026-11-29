@@ -1,5 +1,6 @@
 use tauri::{AppHandle, Manager};
 
+pub mod adaptive;
 pub mod diagnostics;
 pub mod dubbing;
 pub mod hotkey;
@@ -169,6 +170,7 @@ pub fn run() {
             ipc::set_island_click_through,
             ipc::island_heartbeat,
             ipc::get_desktop_wallpaper,
+            ipc::get_foreground_context,
             ipc::get_system_stats,
             ipc::get_now_playing,
             ipc::media_play,

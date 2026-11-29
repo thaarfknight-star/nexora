@@ -1,0 +1,245 @@
+/* ==========================================================================
+   NEXORA 2.0 — Phase 3: Dynamic Island 2.0 Adaptive States
+   ========================================================================== */
+
+/* STATE 03 — MEDIA MODE (Inspired by Reference 01 — Echoes in Glass) */
+.nx-island-media-mode {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nx-media-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nx-media-art {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+}
+
+.nx-media-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nx-media-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--island-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-media-artist {
+  font-size: 10.5px;
+  color: var(--island-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-media-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+/* STATE 04 — SYSTEM MODE (Inspired by Reference 02 — DOCKBAR) */
+.nx-island-system-mode {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nx-sys-bars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nx-sys-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 82px;
+  flex: 1 1 0;
+}
+
+.nx-sys-bar-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--island-subtext);
+}
+
+.nx-sys-bar-track {
+  flex: 1 1 auto;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.nx-sys-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 260ms ease;
+}
+
+.nx-sys-bar-val {
+  font-size: 10.5px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-text);
+  min-width: 28px;
+  text-align: end;
+}
+
+.nx-sys-extra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-subtext);
+  white-space: nowrap;
+}
+
+/* STATE 05 — GAMING / FOCUS MODE */
+.nx-island-focus-mode {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nx-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--island-accent-text);
+}
+
+.nx-focus-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nx-accent-secondary);
+  box-shadow: 0 0 8px var(--nx-accent-primary);
+}
+
+.nx-focus-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-text);
+}
+
+/* STATE 06 — NOTIFICATION MODE */
+.nx-island-notif-mode {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nx-notif-toast-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.nx-notif-toast-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--island-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-notif-toast-body {
+  font-size: 10.5px;
+  color: var(--island-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Expanded Mode Switcher Strip */
+.nx-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 2px 2px;
+  flex-wrap: wrap;
+}
+
+.nx-mode-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.nx-mode-pill {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-border-subtle);
+  background: transparent;
+  color: var(--island-subtext);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.nx-mode-pill:hover {
+  color: var(--island-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.nx-mode-pill.active {
+  background: var(--nx-accent-soft);
+  border-color: var(--nx-accent-border);
+  color: var(--island-text);
+}
+
+.nx-mode-reason {
+  font-size: 10px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-subtext);
+  opacity: 0.85;
+}

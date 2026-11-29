@@ -22,6 +22,15 @@ pub struct SystemStats {
     /// on this machine (no NVIDIA GPU/driver). Serializes as `null`, and
     /// the island chip shows "—" instead of a made-up number.
     pub gpu_percent: Option<f32>,
+    /// GPU VRAM used / total in megabytes (NVIDIA NVML when available).
+    pub gpu_mem_used_mb: Option<u32>,
+    pub gpu_mem_total_mb: Option<u32>,
+    /// GPU core temperature in Celsius (NVIDIA NVML when available).
+    pub gpu_temp_c: Option<u32>,
+    /// System battery percentage (0-100) on laptops, `None` on desktops.
+    pub battery_percent: Option<u8>,
+    /// True while plugged in / charging on laptops, `None` on desktops.
+    pub battery_charging: Option<bool>,
 }
 
 /// Evidence log file name, inside the app data directory — the same
@@ -158,28 +167,91 @@ fn nvml_handle() -> &'static Mutex<Option<nvml_wrapper::Nvml>> {
 /// Diagnostic builds (`--no-default-features`, see Cargo.toml) compile
 /// this out entirely: the stage is `gpu-disabled-no-gpu-poll` and no
 /// NVML code runs at all.
+struct GpuSample {
+    percent: Option<f32>,
+    mem_used_mb: Option<u32>,
+    mem_total_mb: Option<u32>,
+    temp_c: Option<u32>,
+    stage: &'static str,
+}
+
 #[cfg(all(target_os = "windows", feature = "gpu-nvml"))]
-fn gpu_percent() -> (Option<f32>, &'static str) {
+fn gpu_sample() -> GpuSample {
     let guard = nvml_handle().lock().unwrap_or_else(|err| err.into_inner());
     let Some(nvml) = guard.as_ref() else {
-        return (None, "nvml-init-failed");
+        return GpuSample {
+            percent: None,
+            mem_used_mb: None,
+            mem_total_mb: None,
+            temp_c: None,
+            stage: "nvml-init-failed",
+        };
     };
     let Ok(device) = nvml.device_by_index(0) else {
-        return (None, "nvml-device-failed");
+        return GpuSample {
+            percent: None,
+            mem_used_mb: None,
+            mem_total_mb: None,
+            temp_c: None,
+            stage: "nvml-device-failed",
+        };
     };
-    match device.utilization_rates() {
+    let (percent, stage) = match device.utilization_rates() {
         Ok(rates) => (Some((rates.gpu as f32).clamp(0.0, 100.0)), "ok"),
         Err(_) => (None, "nvml-rates-failed"),
+    };
+    let (mem_used_mb, mem_total_mb) = match device.memory_info() {
+        Ok(m) => (
+            Some((m.used / (1024 * 1024)) as u32),
+            Some((m.total / (1024 * 1024)) as u32),
+        ),
+        Err(_) => (None, None),
+    };
+    let temp_c = device
+        .temperature(nvml_wrapper::enum_wrappers::device::TemperatureSensor::Gpu)
+        .ok();
+    GpuSample {
+        percent,
+        mem_used_mb,
+        mem_total_mb,
+        temp_c,
+        stage,
     }
 }
 
 #[cfg(not(all(target_os = "windows", feature = "gpu-nvml")))]
-fn gpu_percent() -> (Option<f32>, &'static str) {
+fn gpu_sample() -> GpuSample {
     #[cfg(feature = "gpu-nvml")]
     let stage = "gpu-unavailable-platform";
     #[cfg(not(feature = "gpu-nvml"))]
     let stage = "gpu-disabled-no-gpu-poll";
-    (None, stage)
+    GpuSample {
+        percent: None,
+        mem_used_mb: None,
+        mem_total_mb: None,
+        temp_c: None,
+        stage,
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn battery_status() -> (Option<u8>, Option<bool>) {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
+        return (None, None);
+    }
+    // 128 = No system battery, 255 = Unknown status
+    if (status.BatteryFlag & 128) != 0 || status.BatteryLifePercent > 100 {
+        return (None, None);
+    }
+    let charging = status.ACLineStatus == 1;
+    (Some(status.BatteryLifePercent), Some(charging))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn battery_status() -> (Option<u8>, Option<bool>) {
+    (None, None)
 }
 
 pub fn collect() -> SystemStats {
@@ -205,14 +277,21 @@ pub fn collect() -> SystemStats {
         sys.used_memory() as f32 / total_memory as f32 * 100.0
     };
     let (net_down_kbps, net_up_kbps) = network_rates();
-    let (gpu, gpu_stage) = gpu_percent();
+    let gpu = gpu_sample();
+    let gpu_stage = gpu.stage;
+    let (battery_percent, battery_charging) = battery_status();
 
     let stats = SystemStats {
         cpu_percent: sys.global_cpu_usage().clamp(0.0, 100.0),
         memory_percent: memory_percent.clamp(0.0, 100.0),
         net_down_kbps,
         net_up_kbps,
-        gpu_percent: gpu,
+        gpu_percent: gpu.percent,
+        gpu_mem_used_mb: gpu.mem_used_mb,
+        gpu_mem_total_mb: gpu.mem_total_mb,
+        gpu_temp_c: gpu.temp_c,
+        battery_percent,
+        battery_charging,
     };
 
     // Evidence: one line per completed poll. A poll that hangs mid-way

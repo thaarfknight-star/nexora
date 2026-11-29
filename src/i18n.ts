@@ -655,24 +655,32 @@ export function tf(
 /** Theme descriptions, per language (names stay English). */
 export const THEME_DESCRIPTIONS: Record<Language, Record<ThemeId, string>> = {
   en: {
-    obsidian: "Dark slate pill with a sky-blue accent.",
-    "liquid-glass": "Truly transparent clear glass with crisp edge highlights and zero blur.",
-    aurora: "Deep teal with an emerald accent.",
-    sunset: "Warm ember dark with an orange accent.",
-    midnight: "Deep violet night with a lavender accent.",
-    forest: "Deep green with a fresh leaf accent.",
-    "neon-glass":
-      "Deep violet glass with a neon purple-blue glow — the brand-sheet look.",
+    "liquid-glass":
+      "Truly transparent clear glass with crisp edge highlights and zero blur.",
+    midnight:
+      "Near-black surface with Electric Indigo (#713BFF) and Soft Violet precision accents.",
+    graphite:
+      "Restrained dark graphite studio surface (#17181E) with clean hairline borders.",
+    "pure-black":
+      "True OLED black stealth surface with razor-sharp contrast and zero distraction.",
+    aurora:
+      "Deep teal-slate glass with restrained emerald-cyan accents.",
+    minimal:
+      "Clean light precision surface with crisp dark typography and Electric Indigo accent.",
   },
   fa: {
-    obsidian: "قرص خاکستری تیره با اکسنت آبی آسمانی.",
-    "liquid-glass": "شیشه کاملاً شفاف بدون بلور و رنگ پس‌زمینه، فقط با لبه‌های درخشان.",
-    aurora: "فیروزه‌ای عمیق با اکسنت زمردی.",
-    sunset: "تیره‌ی گرم اخگری با اکسنت نارنجی.",
-    midnight: "شب بنفش عمیق با اکسنت اسطوخودوسی.",
-    forest: "سبز عمیق با اکسنت برگ تازه.",
-    "neon-glass":
-      "شیشه‌ی بنفش عمیق با درخشش نئون بنفش-آبی — ظاهر شیت برند.",
+    "liquid-glass":
+      "شیشه کاملاً شفاف بدون بلور و رنگ پس‌زمینه، فقط با لبه‌های درخشان.",
+    midnight:
+      "پس‌زمینه مشکی عمیق با اکسنت نیلی الکتریک (#713BFF) و بنفش ملایم.",
+    graphite:
+      "تم گرافیتی تیره و دقیق (#17181E) با حاشیه‌های ظریف و خوانایی بالا.",
+    "pure-black":
+      "مشکی خالص OLED با کنتراست تیز و حداقل حواس‌پرتی.",
+    aurora:
+      "فیروزه‌ای عمیق با اکسنت زمردی کنترل‌شده.",
+    minimal:
+      "تم روشن و مینیمال با تایپوگرافی تیره و اکسنت نیلی الکتریک.",
   },
 };
 

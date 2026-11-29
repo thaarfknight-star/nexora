@@ -1,0 +1,328 @@
+/* ==========================================================================
+   NEXORA 2.0 — Reusable Theme Configurations & Shared UI Component Styles
+   Themes: Liquid Glass, Midnight, Graphite, Pure Black, Aurora, Minimal
+   ========================================================================== */
+
+/* 1. MIDNIGHT — Signature NEXORA 2.0 (Near Black + Electric Indigo + Soft Violet) */
+:root[data-theme="midnight"],
+[data-theme="midnight"] {
+  --island-bg: rgba(15, 16, 26, 0.94);
+  --island-border: rgba(167, 139, 250, 0.24);
+  --island-text: #f4f2ff;
+  --island-subtext: #a6a1b8;
+  --island-accent: #713bff;
+  --island-accent-text: #c4b5fd;
+  --island-btn-bg: rgba(113, 59, 255, 0.14);
+  --island-btn-border: rgba(167, 139, 250, 0.3);
+  --island-blur: 14px;
+  --theme-shadow:
+    0 0 0 1px rgba(167, 139, 250, 0.2),
+    0 14px 32px rgba(5, 6, 12, 0.62),
+    inset 0 1px 0 rgba(244, 242, 255, 0.08);
+  --theme-stage-bg:
+    radial-gradient(640px 320px at 15% 0%, rgba(113, 59, 255, 0.18), transparent 60%),
+    linear-gradient(180deg, #11121a 0%, #090a0f 100%);
+  --theme-grad: linear-gradient(135deg, #713bff, #a78bfa);
+  --nx-surface-card: rgba(23, 24, 34, 0.88);
+  --nx-surface-card-border: rgba(167, 139, 250, 0.16);
+}
+
+/* 2. GRAPHITE — Precision Dark Studio Neutral (#17181E) */
+:root[data-theme="graphite"],
+[data-theme="graphite"] {
+  --island-bg: rgba(23, 24, 30, 0.95);
+  --island-border: rgba(244, 242, 255, 0.14);
+  --island-text: #f4f2ff;
+  --island-subtext: #a6a1b8;
+  --island-accent: #713bff;
+  --island-accent-text: #c4b5fd;
+  --island-btn-bg: rgba(244, 242, 255, 0.06);
+  --island-btn-border: rgba(244, 242, 255, 0.16);
+  --island-blur: 10px;
+  --theme-shadow:
+    0 0 0 1px rgba(244, 242, 255, 0.1),
+    0 14px 30px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --theme-stage-bg: linear-gradient(180deg, #17181e 0%, #0e0f14 100%);
+  --theme-grad: linear-gradient(135deg, #713bff, #8b5cf6);
+  --nx-surface-card: rgba(28, 30, 38, 0.92);
+  --nx-surface-card-border: rgba(244, 242, 255, 0.11);
+}
+
+/* 3. PURE BLACK — OLED True Black Stealth */
+:root[data-theme="pure-black"],
+[data-theme="pure-black"] {
+  --island-bg: rgba(0, 0, 0, 0.97);
+  --island-border: rgba(255, 255, 255, 0.16);
+  --island-text: #ffffff;
+  --island-subtext: #9ca3af;
+  --island-accent: #713bff;
+  --island-accent-text: #a78bfa;
+  --island-btn-bg: rgba(255, 255, 255, 0.06);
+  --island-btn-border: rgba(255, 255, 255, 0.18);
+  --island-blur: 0px;
+  --theme-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 14px 32px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --theme-stage-bg: #000000;
+  --theme-grad: linear-gradient(135deg, #713bff, #a78bfa);
+  --nx-surface-card: #0a0a0e;
+  --nx-surface-card-border: rgba(255, 255, 255, 0.12);
+}
+
+/* 4. AURORA — Deep Teal-Slate with Restrained Emerald-Cyan Accent */
+:root[data-theme="aurora"],
+[data-theme="aurora"] {
+  --island-bg: rgba(7, 29, 34, 0.94);
+  --island-border: rgba(45, 212, 191, 0.28);
+  --island-text: #f0fdfa;
+  --island-subtext: #99d5ce;
+  --island-accent: #2dd4bf;
+  --island-accent-text: #5eead4;
+  --island-btn-bg: rgba(45, 212, 191, 0.12);
+  --island-btn-border: rgba(45, 212, 191, 0.28);
+  --island-blur: 14px;
+  --theme-shadow:
+    0 0 0 1px rgba(45, 212, 191, 0.2),
+    0 14px 30px rgba(2, 18, 22, 0.62),
+    inset 0 1px 0 rgba(240, 253, 250, 0.08);
+  --theme-stage-bg:
+    radial-gradient(620px 320px at 18% 0%, rgba(45, 212, 191, 0.16), transparent 60%),
+    linear-gradient(180deg, #092026 0%, #061317 100%);
+  --theme-grad: linear-gradient(135deg, #14b8a6, #38bdf8);
+  --nx-surface-card: rgba(10, 34, 40, 0.88);
+  --nx-surface-card-border: rgba(45, 212, 191, 0.18);
+}
+
+/* 5. MINIMAL — Clean Light Precision Theme */
+:root[data-theme="minimal"],
+[data-theme="minimal"] {
+  --island-bg: rgba(248, 249, 252, 0.96);
+  --island-border: rgba(15, 23, 42, 0.12);
+  --island-text: #11131a;
+  --island-subtext: #5a6072;
+  --island-accent: #713bff;
+  --island-accent-text: #5b21b6;
+  --island-btn-bg: rgba(15, 23, 42, 0.05);
+  --island-btn-border: rgba(15, 23, 42, 0.14);
+  --island-blur: 12px;
+  --theme-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 12px 28px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --theme-stage-bg: linear-gradient(180deg, #f4f5f9 0%, #eaecef 100%);
+  --theme-grad: linear-gradient(135deg, #713bff, #8b5cf6);
+  --nx-surface-card: rgba(255, 255, 255, 0.94);
+  --nx-surface-card-border: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="minimal"] .settings-window,
+:root[data-theme="minimal"] .settings-sidebar,
+:root[data-theme="minimal"] .settings-content {
+  color: #11131a;
+}
+
+:root[data-theme="minimal"] .mini-btn,
+:root[data-theme="minimal"] .theme-icon-btn {
+  color: #11131a;
+}
+
+/* ==========================================================================
+   Shared NEXORA 2.0 UI Primitives (NxCard, NxButton, NxSwitch, NxBadge, NxMeter)
+   ========================================================================== */
+
+.nx-card {
+  position: relative;
+  background: var(--nx-surface-card, rgba(23, 24, 30, 0.88));
+  border: 1px solid var(--nx-surface-card-border, var(--nx-border-subtle));
+  border-radius: var(--nx-radius-md);
+  padding: var(--nx-space-4);
+  transition:
+    border-color var(--nx-dur-fast) var(--nx-ease-standard),
+    background var(--nx-dur-fast) var(--nx-ease-standard),
+    transform var(--nx-dur-fast) var(--nx-ease-out);
+}
+
+.nx-card.nx-card-interactive:hover {
+  border-color: var(--nx-border-default);
+}
+
+.nx-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nx-space-2);
+  margin-bottom: var(--nx-space-3);
+}
+
+.nx-card-title {
+  font-size: var(--nx-text-sm);
+  font-weight: 600;
+  color: var(--island-text, var(--nx-text-primary));
+  letter-spacing: -0.01em;
+}
+
+.nx-card-subtitle {
+  font-size: var(--nx-text-xs);
+  color: var(--island-subtext, var(--nx-text-secondary));
+  margin-top: 2px;
+}
+
+.nx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--nx-radius-sm);
+  font-size: var(--nx-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--island-btn-border, var(--nx-border-default));
+  background: var(--island-btn-bg, var(--nx-bg-elevated));
+  color: var(--island-text, var(--nx-text-primary));
+  transition:
+    background var(--nx-dur-instant) var(--nx-ease-standard),
+    border-color var(--nx-dur-instant) var(--nx-ease-standard),
+    transform var(--nx-dur-instant) var(--nx-ease-out);
+}
+
+.nx-btn:hover:not(:disabled) {
+  border-color: var(--nx-accent-border);
+}
+
+.nx-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.nx-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nx-btn-primary {
+  background: var(--nx-accent-primary);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.nx-btn-primary:hover:not(:disabled) {
+  background: #804dff;
+}
+
+.nx-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.nx-btn-ghost:hover:not(:disabled) {
+  background: var(--island-btn-bg, rgba(255, 255, 255, 0.06));
+}
+
+.nx-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: var(--nx-radius-pill);
+  border: 1px solid var(--nx-border-default);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+  transition:
+    background var(--nx-dur-fast) var(--nx-ease-standard),
+    border-color var(--nx-dur-fast) var(--nx-ease-standard);
+}
+
+.nx-switch[aria-checked="true"] {
+  background: var(--nx-accent-primary);
+  border-color: var(--nx-accent-secondary);
+}
+
+.nx-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.32);
+  transition: transform var(--nx-dur-fast) var(--nx-ease-spring);
+}
+
+.nx-switch[aria-checked="true"] .nx-switch-thumb {
+  transform: translateX(16px);
+}
+
+.nx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--nx-radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--nx-border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--island-subtext, var(--nx-text-secondary));
+}
+
+.nx-badge-accent {
+  background: var(--nx-accent-soft);
+  border-color: var(--nx-accent-border);
+  color: var(--nx-accent-secondary);
+}
+
+.nx-badge-success {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: var(--nx-success);
+}
+
+.nx-badge-warning {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.34);
+  color: var(--nx-warning);
+}
+
+.nx-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.nx-meter-track {
+  flex: 1 1 auto;
+  height: 5px;
+  border-radius: var(--nx-radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.nx-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--nx-dur-med) var(--nx-ease-out);
+}
+
+.nx-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--nx-space-4);
+  margin-bottom: var(--nx-space-4);
+}
+
+.nx-section-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--nx-accent-secondary);
+  margin-bottom: 4px;
+}

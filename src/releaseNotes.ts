@@ -17,6 +17,32 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.0.0",
+    date: "2026-11-29",
+    title: {
+      en: "NEXORA 2.0 — Adaptive Desktop Control Environment",
+      fa: "نکسورا ۲.۰ — محیط کنترل هوشمند و ماژولار دسکتاپ",
+    },
+    features: {
+      en: [
+        "New Precision Minimalism Design System with 6 themes (Liquid Glass, Midnight, Graphite, Pure Black, Aurora, Minimal) and unified motion standards.",
+        "Dynamic Island 2.0 with 7 adaptive states (Compact, Expanded, Media, System, Gaming/Focus, Notification, Custom) backed by native fullscreen/game detection and extended GPU VRAM, temperature, and battery telemetry.",
+        "Modular Widget Engine (13 real widgets incl. Focus Timer & Quick Notes) with drag-and-drop reordering, S/M/L resizing, and cross-window persistence.",
+        "Redesigned 5-view NEXORA Workspace (Overview, Widgets, Media, Controls, Activity) and 11-section NEXORA Studio with Visual Layout Editor, Widget Library, Adaptive Rules Engine, Profiles (Export/Import), and redesigned System Tray.",
+      ],
+      fa: [
+        "سیستم طراحی جدید با ۶ تم یکپارچه (Liquid Glass، Midnight، Graphite، Pure Black، Aurora و تم روشن Minimal) و انیمیشن‌های استاندارد.",
+        "داینامیک آیلند ۲.۰ با ۷ حالت هوشمند (Compact، Expanded، Media، System، Focus/Gaming، Notification و Custom) همراه با تشخیص تمام‌صفحه/بازی و آمار VRAM، دمای GPU و باتری.",
+        "موتور ویجت‌های ماژولار (۱۳ ویجت واقعی شامل تایمر تمرکز و یادداشت سریع) با درگ‌اند‌دراپ و تغییر اندازه S/M/L.",
+        "فضای کاری ۵بخشی NEXORA Workspace، محیط مدیریتی ۱۱بخشی NEXORA Studio با ویرایشگر بصری چیدمان، موتور قوانین تطبیقی، پروفایل‌ها و منوی جدید System Tray.",
+      ],
+    },
+    fixes: {
+      en: [],
+      fa: [],
+    },
+  },
+  {
     version: "0.2.32",
     date: "2026-11-27",
     title: {

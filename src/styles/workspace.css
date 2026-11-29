@@ -1,0 +1,227 @@
+/* ==========================================================================
+   NEXORA 2.0 — Phase 5: NEXORA Workspace (Overview, Widgets, Media, Controls, Activity)
+   ========================================================================== */
+
+.nx-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.nx-ws-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--nx-border-subtle);
+}
+
+.nx-ws-nav-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--island-subtext);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--nx-dur-fast) var(--nx-ease-standard),
+    color var(--nx-dur-fast) var(--nx-ease-standard),
+    border-color var(--nx-dur-fast) var(--nx-ease-standard);
+}
+
+.nx-ws-nav-btn:hover {
+  color: var(--island-text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.nx-ws-nav-btn.active {
+  background: var(--nx-accent-soft);
+  border-color: var(--nx-accent-border);
+  color: var(--island-text);
+}
+
+.nx-ws-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--nx-accent-primary);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.nx-ws-body {
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.nx-ws-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nx-ws-span-2 {
+  grid-column: span 2;
+}
+
+.nx-ws-card {
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+}
+
+.nx-ws-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-subtext);
+}
+
+.nx-ws-mini-media {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nx-ws-app-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.nx-ws-app-chip {
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--nx-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--island-text);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.nx-ws-app-chip.active {
+  border-color: var(--nx-accent-border);
+  background: var(--nx-accent-soft);
+}
+
+.nx-ws-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nx-ws-add-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+}
+
+.nx-ws-add-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.nx-ws-media-full {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.nx-ws-media-cover-lg {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.nx-ws-media-details {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nx-ws-media-title-lg {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--island-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-ws-transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.nx-ws-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nx-ws-fg-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--nx-border-subtle);
+  font-size: 11px;
+  color: var(--island-subtext);
+}
+
+.nx-ws-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nx-ws-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nx-ws-notif-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--nx-border-subtle);
+}

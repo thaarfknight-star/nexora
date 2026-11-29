@@ -1,0 +1,159 @@
+/* ==========================================================================
+   NEXORA 2.0 — Phase 6: NEXORA Studio & Visual Layout Editor Styles
+   ========================================================================== */
+
+.nx-studio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nx-studio-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nx-studio-kpi-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--island-text);
+  margin-bottom: 3px;
+}
+
+.nx-studio-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nx-studio-search {
+  flex: 1 1 180px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--nx-radius-sm);
+  border: 1px solid var(--nx-border-default);
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--island-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.nx-studio-search:focus {
+  border-color: var(--nx-accent-border);
+}
+
+.nx-studio-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nx-layout-preview-canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 110px;
+  padding: 16px;
+  border-radius: 14px;
+  background:
+    radial-gradient(420px 160px at 50% 0%, rgba(113, 59, 255, 0.22), transparent 70%),
+    rgba(9, 10, 15, 0.86);
+  border: 1px dashed var(--nx-border-default);
+}
+
+.nx-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(23, 24, 30, 0.94);
+  border: 1px solid var(--nx-accent-border);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+
+.nx-preview-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--nx-accent-primary);
+}
+
+.nx-preview-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nx-text-primary);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nx-preview-grid {
+  width: 100%;
+  max-width: 440px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nx-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(23, 24, 30, 0.92);
+  border: 1px solid var(--nx-border-default);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--nx-text-primary);
+}
+
+.nx-preview-box.span-2 {
+  grid-column: span 2;
+}
+
+.nx-layout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nx-layout-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--nx-surface-card, rgba(23, 24, 30, 0.86));
+  border: 1px solid var(--nx-border-subtle);
+  cursor: grab;
+  transition: border-color 140ms ease;
+}
+
+.nx-layout-row.drag-over {
+  border-color: var(--nx-accent-secondary);
+  box-shadow: 0 0 0 1px var(--nx-accent-primary);
+}
+
+.nx-drag-handle {
+  font-size: 15px;
+  color: var(--island-subtext);
+  user-select: none;
+}
+
+.nx-layout-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nx-layout-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
