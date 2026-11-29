@@ -51,7 +51,7 @@
 
   <!-- Live Star Pill -->
   <rect x="602" y="28" width="124" height="32" rx="16" fill="rgba(113,59,255,0.22)" stroke="rgba(167,139,250,0.55)" stroke-width="1" />
-  <text x="664" y="48.5" text-anchor="middle" fill="#F4F2FF" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="600">&#9733;  0 Stars</text>
+  <text x="664" y="48.5" text-anchor="middle" fill="#F4F2FF" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="600">&#9733;  1 Star</text>
 
   <!-- Plot Area Background -->
   <rect x="76" y="98" width="628" height="188" rx="12" fill="rgba(9,10,15,0.48)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
@@ -65,11 +65,11 @@
   <line x1="76" y1="98" x2="76" y2="286" stroke="rgba(167,139,250,0.28)" stroke-width="1.2" />
 
   <!-- Area & Glowing Line -->
-  <path d="M 76.0 286.0 L 704.0 286.0 L 704.0 286.0 L 76.0 286.0 Z" fill="url(#nxArea)" />
-  <path d="M 76.0 286.0 L 704.0 286.0" fill="none" stroke="url(#nxLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#nxSoftGlow)" />
+  <path d="M 76.0 286.0 L 704.0 239.0 L 704.0 286.0 L 76.0 286.0 Z" fill="url(#nxArea)" />
+  <path d="M 76.0 286.0 L 704.0 239.0" fill="none" stroke="url(#nxLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#nxSoftGlow)" />
 
   <!-- Points -->
-  <circle cx="76.0" cy="286.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="704.0" cy="286.0" r="9" fill="rgba(113,59,255,0.28)" /><circle cx="704.0" cy="286.0" r="4.5" fill="#A78BFA" stroke="#FFFFFF" stroke-width="1.5" />
+  <circle cx="76.0" cy="286.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="704.0" cy="239.0" r="9" fill="rgba(113,59,255,0.28)" /><circle cx="704.0" cy="239.0" r="4.5" fill="#A78BFA" stroke="#FFFFFF" stroke-width="1.5" />
 
   <!-- Axis Label & Footer -->
   <text x="26" y="192" text-anchor="middle" transform="rotate(-90 26 192)" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="600">GitHub Stars</text>
