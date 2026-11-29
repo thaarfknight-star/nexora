@@ -88,4 +88,9 @@
 
 نکسورا کاملاً روی سیستم خودتان اجرا می‌شود و هیچ داده کاربری یا تله‌متری ارسال نمی‌کند. این پروژه با مجوز دوگانه **MIT** و **Apache-2.0** منتشر شده است.
 
+
+<p align="center">
+  <a href="https://github.com/thaarfknight-star/nexora/stargazers"><img src="../media/star-history.svg" alt="نمودار ستاره‌های نکسورا" width="680"></a>
+</p>
+
 </div>

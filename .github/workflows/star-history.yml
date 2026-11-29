@@ -1,0 +1,36 @@
+name: Update Star History Chart
+
+on:
+  watch:
+    types: [started]
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-star-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate NEXORA-themed Star History SVG
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/generate_star_history.py
+      - name: Commit updated chart if changed
+        run: |
+          if git diff --quiet docs/media/star-history.svg; then
+            echo "No changes to star-history.svg"
+            exit 0
+          fi
+          git config user.name "Taha Arefi"
+          git config user.email "thaarfknight-star@users.noreply.github.com"
+          git add docs/media/star-history.svg
+          git commit -m "docs: refresh NEXORA-themed star history chart"
+          git push
