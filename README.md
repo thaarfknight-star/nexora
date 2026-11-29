@@ -11,6 +11,7 @@
   <a href="https://github.com/thaarfknight-star/nexora/releases/latest"><b>Download</b></a> ·
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#themes">Themes</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#development">Development</a> ·
@@ -67,6 +68,27 @@ Download the latest signed Windows installer from [Releases](https://github.com/
 - **Live Subtitles & Persian Dubbing**: Built-in controls for **Nexora-MT** offline English-to-Persian live subtitles and **Nexora-Voice** real-time Persian dubbing for videos, streams, and games.
 - **Hardware Telemetry & GSMTC Media**: Real-time CPU, RAM, NVML GPU load/VRAM/temperature, and Windows Battery readings alongside native Windows Global System Media Transport Controls (Spotify, YouTube, browsers, and local players).
 - **Redesigned System Tray**: Quick access to *Open Workspace*, *Toggle Island*, *Profiles* submenu, *Open NEXORA Studio*, and *Exit NEXORA* — keeping your native Windows Taskbar 100% intact.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/workspace-overview-en.png" alt="NEXORA 2.0 Workspace Overview — live CPU, RAM, GPU telemetry, current media, and active apps"></td>
+    <td width="50%"><img src="docs/media/workspace-widgets-en.png" alt="NEXORA 2.0 Modular Widgets — Focus Timer, Network Monitor, and Quick Notes with S/M/L resize"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Workspace Overview: live CPU/RAM/GPU telemetry, media &amp; open apps</sub></td>
+    <td align="center"><sub>Modular Widgets: drag-and-drop Focus Timer, Network Monitor &amp; Quick Notes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/workspace-controls-en.png" alt="NEXORA 2.0 Controls & AI Engines — offline Nexora-MT Live Subtitles and Nexora-Voice Persian Dubbing"></td>
+    <td width="50%"><img src="docs/media/studio-layout-en.png" alt="NEXORA Studio Visual Layout Editor with live pill preview and toggleable modules"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Controls &amp; AI Engines: offline Nexora-MT subtitles &amp; Nexora-Voice live dubbing</sub></td>
+    <td align="center"><sub>NEXORA Studio: Visual Layout Editor with live Compact/Expanded preview</sub></td>
+  </tr>
+</table>
 
 ## Themes
 
