@@ -7,6 +7,7 @@ import "./index.css";
 import "./styles/themes.css";
 import "./styles/island2.css";
 import "./styles/widgets.css";
+import "./styles/workspace.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

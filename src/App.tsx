@@ -5,7 +5,7 @@ import { DesktopWallpaperRefraction, LiquidGlass, type LiquidGlassQuality, type 
 import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference, resolveIslandMode } from "./components/island/IslandModeController";
 import type { WidgetInstance } from "./types/nexora2";
 import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout } from "./widgets/registry";
-import { ModularWidgetGrid } from "./widgets/WidgetRenderer";
+import { NexoraWorkspace } from "./components/workspace/NexoraWorkspace";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -288,7 +288,7 @@ function notificationDate(value: number | string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function notificationTime(value: number | string): string {
+function _notificationTime(value: number | string): string {
   const date = notificationDate(value);
   if (!date) {
     return typeof value === "string" ? value : "—";
@@ -300,7 +300,7 @@ function notificationTime(value: number | string): string {
   });
 }
 
-function relativeTime(value: number | string, now: Date, lang: Language): string {
+function _relativeTime(value: number | string, now: Date, lang: Language): string {
   const date = notificationDate(value);
   if (!date) {
     return typeof value === "string" ? value : "—";
@@ -407,7 +407,7 @@ function SvgNext({ size = 14 }: { size?: number }) {
   );
 }
 
-function SvgRefresh({ size = 14 }: { size?: number }) {
+function _SvgRefresh({ size = 14 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -1236,10 +1236,8 @@ function IslandApp() {
     const id = window.requestAnimationFrame(updateCarouselArrows);
     return () => window.cancelAnimationFrame(id);
   }, [taskbarWindows, visible, updateCarouselArrows]);
-  const [pinnedApps, setPinnedApps] = useState<PinnedApp[]>([]);
-  const [density, setDensity] = useState<"comfortable" | "compact">(
-    "comfortable",
-  );
+  const [, setPinnedApps] = useState<PinnedApp[]>([]);
+  const [_density] = useState<"comfortable" | "compact">("comfortable");
   // Island style overrides from settings; null means the theme default.
   const [islandStyle, setIslandStyle] = useState<{
     blur: number | null;
@@ -1340,7 +1338,7 @@ function IslandApp() {
       .catch(() => refreshTaskbar());
   };
 
-  const launchPinnedApp = (target: string) => {
+  const _launchPinnedApp = (target: string) => {
     // After the launch — accepted or not — re-read the lists so the
     // newly opened window shows up in the taskbar zone.
     invoke<boolean>("launch_pinned_app", { target })
@@ -1673,7 +1671,7 @@ function IslandApp() {
       .catch(() => {});
   };
 
-  const toggleQuickSetting = (
+  const _toggleQuickSetting = (
     key: "auto_hide_taskbar" | "always_on_top" | "clock_24h",
   ) => {
     if (!settings) {
@@ -1767,11 +1765,11 @@ function IslandApp() {
       .catch(() => refreshNotifications());
   };
 
-  const markAllNotificationsRead = () => {
+  const _markAllNotificationsRead = () => {
     setSeenIds(notifications.map((item) => item.id));
   };
 
-  const clearNotificationGroup = (kind: string) => {
+  const _clearNotificationGroup = (kind: string) => {
     // Per-group clear reuses the single-item dismiss command.
     const ids = notifications
       .filter((item) => item.kind === kind)
@@ -1811,7 +1809,7 @@ function IslandApp() {
       islandTranslateStatus?.local_model_installed ||
       islandDubbingStatus?.ready,
   );
-  const tabs: { id: IslandTab; label: string }[] = [
+  const _tabs: { id: IslandTab; label: string }[] = [
     { id: "apps", label: t(language, "tabApps") },
     { id: "media", label: t(language, "tabMedia") },
     { id: "stats", label: t(language, "tabStats") },
@@ -1820,6 +1818,7 @@ function IslandApp() {
     { id: "quick", label: t(language, "tabQuick") },
   ];
 
+  void [_notificationTime, _relativeTime, _SvgRefresh, _density, _launchPinnedApp, _toggleQuickSetting, _markAllNotificationsRead, _clearNotificationGroup, _tabs];
   return (
     <main
       className="island-shell"
@@ -2594,720 +2593,66 @@ function IslandApp() {
               </div>
               <span className="nx-mode-reason">{resolvedIsland.reason}</span>
             </div>
-            <div
-              className="island-tabs"
-              role="tablist"
-              aria-label={t(language, "islandPanels")}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "widgets"}
-                className={`island-tab${tab === "widgets" ? " active" : ""}`}
-                onClick={() => setTab("widgets")}
-              >
-                {language === "fa" ? "ویجت‌ها" : "Widgets"}
-              </button>
-              {tabs.map((candidate) => (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === candidate.id}
-                  className={`island-tab${
-                    tab === candidate.id ? " active" : ""
-                  }`}
-                  onClick={() => selectTab(candidate.id)}
-                >
-                  {candidate.label}
-                </button>
-              ))}
-            </div>
-            {tab === "notifications" && (
-              <div
-                className={`notifications-panel${
-                  density === "compact" ? " compact" : ""
-                }`}
-                role="tabpanel"
-                aria-label={t(language, "notifications")}
-              >
-                <div className="notifications-header">
-                  <span className="notifications-title">
-                    {t(language, "notifications")}
-                  </span>
-                  <span className="notifications-actions">
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      onClick={() =>
-                        setDensity(
-                          density === "compact"
-                            ? "comfortable"
-                            : "compact",
-                        )
-                      }
-                    >
-                      {density === "compact"
-                        ? t(language, "densityComfortable")
-                        : t(language, "densityCompact")}
-                    </button>
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      onClick={markAllNotificationsRead}
-                    >
-                      {t(language, "markAllRead")}
-                    </button>
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      onClick={clearNotifications}
-                    >
-                      {t(language, "clearAll")}
-                    </button>
-                  </span>
-                </div>
-                {notifications.length === 0 ? (
-                  <div className="notifications-empty">
-                    {t(language, "noNotifications")}
-                  </div>
-                ) : (
-                  <div className="notifications-list">
-                    {notificationGroups.map((group) => (
-                      <div
-                        key={group.kind}
-                        className="notification-group"
-                      >
-                        <div className="notification-group-header">
-                          <span className="notification-group-label">
-                            {group.label}
-                          </span>
-                          <span className="notification-group-count">
-                            {group.items.length}
-                          </span>
-                          <button
-                            type="button"
-                            className="notification-group-clear"
-                            onClick={() =>
-                              clearNotificationGroup(group.kind)
-                            }
-                            aria-label={tf(language, "clearKind", {
-                              kind: group.label,
-                            })}
-                          >
-                            {t(language, "clearGroup")}
-                          </button>
-                        </div>
-                        {group.items.map((item) => (
-                          <div
-                            key={item.id}
-                            className={`notification-item${item.kind === "updates" ? " clickable" : ""}`}
-                            onClick={
-                              item.kind === "updates"
-                                ? () => {
-                                    try {
-                                      window.localStorage.setItem("nexora-settings-nav", "updates");
-                                    } catch {
-                                      // ignore
-                                    }
-                                    openSettings();
-                                  }
-                                : undefined
-                            }
-                          >
-                            <div className="notification-text">
-                              <span className="notification-title">
-                                {item.title}
-                              </span>
-                              {item.body && (
-                                <span className="notification-body">
-                                  {item.body}
-                                </span>
-                              )}
-                            </div>
-                            <span className="notification-time">
-                              <span>
-                                {relativeTime(item.timestamp, now, language)}
-                              </span>
-                              <span className="notification-clock">
-                                {notificationTime(item.timestamp)}
-                              </span>
-                            </span>
-                            <button
-                              type="button"
-                              className="notification-dismiss"
-                              onClick={() => dismissNotification(item.id)}
-                              aria-label={t(language, "dismissNotification")}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {tab === "apps" && (
-              <div className="island-panel apps-panel" role="tabpanel">
-                <div className="apps-section-head">
-                  <span>{t(language, "runningAppsTitle")} ({taskbarWindows.length})</span>
-                  {pinnedApps.length > 0 && (
-                    <div className="pinned-strip">
-                      {pinnedApps.slice(0, 4).map((app) => (
-                        <button
-                          key={app.target}
-                          type="button"
-                          className="pinned-chip"
-                          onClick={() => launchPinnedApp(app.target)}
-                          title={app.name}
-                        >
-                          <RgbaIcon
-                            rgbaBase64={app.icon_rgba_base64}
-                            size={app.icon_size}
-                            title={app.name}
-                          />
-                          <span className="pinned-chip-name">{app.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {taskbarWindows.length === 0 ? (
-                  <div className="apps-empty">{t(language, "noRunningApps")}</div>
-                ) : (
-                  <div className="apps-list">
-                    {taskbarWindows.map((win) => (
-                      <button
-                        key={win.id}
-                        type="button"
-                        className={`app-list-item${win.active ? " active" : ""}${
-                          win.minimized ? " minimized" : ""
-                        }`}
-                        onClick={() => activateTaskbarWindow(win.id)}
-                        title={win.title}
-                      >
-                        <RgbaIcon
-                          rgbaBase64={win.icon_rgba_base64}
-                          size={win.icon_size}
-                          title={win.title}
-                        />
-                        <span className="app-list-title">{win.title}</span>
-                        <span
-                          className={`app-status-dot${win.active ? " active" : ""}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {tab === "media" && (
-              <div className="island-panel" role="tabpanel">
-                <div className="media-card">
-                  {media?.cover_art ? (
-                    <img
-                      className="media-cover"
-                      src={media.cover_art}
-                      alt={media.album || t(language, "albumCover")}
-                    />
-                  ) : (
-                    <span className="media-cover-placeholder">
-                      <img src={emblem} alt="" />
-                    </span>
-                  )}
-                  <div
-                    className="media-info"
-                    title={
-                      media
-                        ? `${media.artist} — ${media.title}${
-                            media.album ? ` (${media.album})` : ""
-                          }`
-                        : t(language, "noMedia")
-                    }
-                  >
-                    <span className="media-track">
-                      {media ? media.title : "—"}
-                    </span>
-                    <span className="media-artist">
-                      {media ? media.artist : "—"}
-                      {media?.album ? ` — ${media.album}` : ""}
-                    </span>
-                  </div>
-                  {media?.source_icon && (
-                    <img
-                      className="media-source"
-                      src={media.source_icon}
-                      alt={media.source_app}
-                    />
-                  )}
-                </div>
-                <div className="panel-line">
-                  <span className="panel-controls media-icon-controls">
-                    <button
-                      type="button"
-                      className="media-icon-btn"
-                      onClick={() => sendMediaCommand("media_previous")}
-                      title={t(language, "mediaPrev")}
-                      aria-label={t(language, "mediaPrev")}
-                    >
-                      <SvgPrev size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="media-icon-btn primary"
-                      onClick={() =>
-                        sendMediaCommand(
-                          media?.playing ? "media_pause" : "media_play",
-                        )
-                      }
-                      title={
-                        media?.playing
-                          ? t(language, "mediaPause")
-                          : t(language, "mediaPlay")
-                      }
-                      aria-label={
-                        media?.playing
-                          ? t(language, "mediaPause")
-                          : t(language, "mediaPlay")
-                      }
-                    >
-                      {media?.playing ? <SvgPause size={16} /> : <SvgPlay size={16} />}
-                    </button>
-                    <button
-                      type="button"
-                      className="media-icon-btn"
-                      onClick={() => sendMediaCommand("media_stop")}
-                      title={t(language, "mediaStop")}
-                      aria-label={t(language, "mediaStop")}
-                    >
-                      <SvgStop size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="media-icon-btn"
-                      onClick={() => sendMediaCommand("media_next")}
-                      title={t(language, "mediaNext")}
-                      aria-label={t(language, "mediaNext")}
-                    >
-                      <SvgNext size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="media-icon-btn"
-                      onClick={refreshMedia}
-                      title={t(language, "mediaRefresh")}
-                      aria-label={t(language, "mediaRefresh")}
-                    >
-                      <SvgRefresh size={14} />
-                    </button>
-                  </span>
-                  <span>
-                    {media?.source_app ? media.source_app : "—"} ·{" "}
-                    {media ? media.playback_status : "—"}
-                  </span>
-                </div>
-              </div>
-            )}
-            {tab === "widgets" && (
-              <div className="island-panel" role="tabpanel">
-                <ModularWidgetGrid
-                  instances={widgetInstances}
-                  onReorder={handleReorderWidgets}
-                  onUpdateInstance={handleUpdateWidgetInstance}
-                  data={{
-                    language,
-                    cpuPercent: stats ? stats.cpu_percent : null,
-                    ramPercent: stats ? stats.memory_percent : null,
-                    gpuPercent: stats?.gpu_percent ?? null,
-                    gpuMemUsedMb: stats?.gpu_mem_used_mb ?? null,
-                    gpuMemTotalMb: stats?.gpu_mem_total_mb ?? null,
-                    gpuTempC: stats?.gpu_temp_c ?? null,
-                    netUpText:
-                      stats?.net_up_kbps != null
-                        ? formatSpeed(stats.net_up_kbps, displaySettings.speedUnit)
-                        : "—",
-                    netDownText:
-                      stats?.net_down_kbps != null
-                        ? formatSpeed(stats.net_down_kbps, displaySettings.speedUnit)
-                        : "—",
-                    batteryPercent: stats?.battery_percent ?? null,
-                    batteryCharging: stats?.battery_charging ?? null,
-                    clockText: clockTime(
-                      now,
-                      displaySettings.clock24h,
-                      displaySettings.showSeconds,
-                    ),
-                    dateText: `${clockParts.gregorian} · ${clockParts.jalali}`,
-                    media,
-                    liveSubActive,
-                    liveDubActive: Boolean(islandDubbingStatus?.running),
-                    onMediaCommand: sendMediaCommand,
-                    onToggleSubtitles: () => toggleEngineTranslate("local"),
-                    onToggleDubbing: toggleLiveDubbingQuick,
-                  }}
-                />
-                {widgetInstances.some((w) => !w.enabled) && (
-                  <div style={{ marginTop: 6, display: "flex", justifyContent: "flex-end" }}>
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      onClick={() => setWidgetInstances(resetWidgetLayout())}
-                    >
-                      {language === "fa" ? "بازگردانی همه ویجت‌ها" : "Restore default widgets"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            {tab === "stats" && (
-              <div className="island-panel" role="tabpanel">
-                <div className="stat-chips">
-                  <LiquidGlass
-                    as="div"
-                    enabled={isLiquidGlass}
-                    quality={lgQuality}
-                    radius={14}
-                    scale={108}
-                    initialWidth={150}
-                    initialHeight={66}
-                    className="stat-chip"
-                    title={
-                      stats
-                        ? tf(language, "cpuUsageValue", {
-                            v: stats.cpu_percent.toFixed(1),
-                          })
-                        : t(language, "cpuUsageEmpty")
-                    }
-                  >
-                    <span className="stat-chip-head"><span className="stat-icon"><SvgCpu size={14} /></span><span className="stat-chip-label">CPU</span></span>
-                    <span className="stat-chip-value">
-                      {stats
-                        ? formatPercent(
-                            stats.cpu_percent,
-                            displaySettings.percentStyle,
-                          )
-                        : "—"}
-                    </span>
-                  </LiquidGlass>
-                  <LiquidGlass
-                    as="div"
-                    enabled={isLiquidGlass}
-                    quality={lgQuality}
-                    radius={14}
-                    scale={108}
-                    initialWidth={150}
-                    initialHeight={66}
-                    className="stat-chip"
-                    title={
-                      stats
-                        ? tf(language, "ramUsageValue", {
-                            v: stats.memory_percent.toFixed(1),
-                          })
-                        : t(language, "ramUsageEmpty")
-                    }
-                  >
-                    <span className="stat-chip-head"><span className="stat-icon"><SvgRam size={14} /></span><span className="stat-chip-label">RAM</span></span>
-                    <span className="stat-chip-value">
-                      {stats
-                        ? formatPercent(
-                            stats.memory_percent,
-                            displaySettings.percentStyle,
-                          )
-                        : "—"}
-                    </span>
-                  </LiquidGlass>
-                  <LiquidGlass
-                    as="div"
-                    enabled={isLiquidGlass}
-                    quality={lgQuality}
-                    radius={14}
-                    scale={108}
-                    initialWidth={150}
-                    initialHeight={66}
-                    className="stat-chip"
-                    title={
-                      stats?.gpu_percent != null
-                        ? tf(language, "gpuUsageValue", {
-                            v: stats.gpu_percent.toFixed(1),
-                          })
-                        : t(language, "gpuUsageEmpty")
-                    }
-                  >
-                    <span className="stat-chip-head"><span className="stat-icon"><SvgGpu size={14} /></span><span className="stat-chip-label">GPU</span></span>
-                    <span className="stat-chip-value">
-                      {stats?.gpu_percent != null
-                        ? formatPercent(
-                            stats.gpu_percent,
-                            displaySettings.percentStyle,
-                          )
-                        : "—"}
-                    </span>
-                  </LiquidGlass>
-                </div>
-                {(stats?.gpu_mem_used_mb != null ||
-                  stats?.gpu_temp_c != null ||
-                  stats?.battery_percent != null) && (
-                  <div className="net-speed" style={{ marginTop: 4, opacity: 0.9 }}>
-                    {stats.gpu_mem_used_mb != null && stats.gpu_mem_total_mb != null && (
-                      <span>
-                        VRAM {stats.gpu_mem_used_mb}/{stats.gpu_mem_total_mb} MB
-                      </span>
-                    )}
-                    {stats.gpu_temp_c != null && <span>GPU {stats.gpu_temp_c}°C</span>}
-                    {stats.battery_percent != null && (
-                      <span>
-                        Battery {stats.battery_percent}%
-                        {stats.battery_charging ? " ⚡" : ""}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="net-speed">
-                  <span
-                    title={
-                      stats?.net_up_kbps != null
-                        ? tf(language, "uploadValue", {
-                            v: stats.net_up_kbps.toFixed(2),
-                          })
-                        : t(language, "uploadEmpty")
-                    }
-                  >
-                    ↑{" "}
-                    {stats?.net_up_kbps != null
-                      ? formatSpeed(
-                          stats.net_up_kbps,
-                          displaySettings.speedUnit,
-                        )
-                      : "—"}
-                  </span>
-                  <span
-                    title={
-                      stats?.net_down_kbps != null
-                        ? tf(language, "downloadValue", {
-                            v: stats.net_down_kbps.toFixed(2),
-                          })
-                        : t(language, "downloadEmpty")
-                    }
-                  >
-                    ↓{" "}
-                    {stats?.net_down_kbps != null
-                      ? formatSpeed(
-                          stats.net_down_kbps,
-                          displaySettings.speedUnit,
-                        )
-                      : "—"}
-                  </span>
-                </div>
-
-              </div>
-            )}
-            {tab === "engines" && hasDownloadedEngine && (
-              <div className="island-panel" role="tabpanel">
-                {islandTranslateStatus?.local_model_installed && islandTranslateStatus?.installed && (
-                  <div className="panel-line">
-                    <span className="panel-title">{t(language, "localEngineTitle")}</span>
-                    <div className="panel-controls">
-                      <button
-                        type="button"
-                        className={`mini-btn${islandTranslateStatus.running && islandTranslateStatus.translate_provider === "local" ? " danger-btn" : " primary-btn"}`}
-                        onClick={() => {
-                          if (islandTranslateStatus.running && islandTranslateStatus.translate_provider === "local") {
-                            invoke<TranslateEngineStatus>("stop_live_translate")
-                              .then((st) => {
-                                setIslandTranslateStatus(st);
-                                setLiveSubActive(st.running);
-                              })
-                              .catch(() => {});
-                          } else {
-                            const savedMode = window.localStorage.getItem("nexora-translate-capture-mode") || "system";
-                            const savedPidRaw = window.localStorage.getItem("nexora-translate-target-pid");
-                            const savedPid = savedPidRaw ? Number(savedPidRaw) : islandTranslateStatus.target_pid;
-                            const savedAppName = window.localStorage.getItem("nexora-translate-target-app") || islandTranslateStatus.target_app_name;
-                            invoke<TranslateEngineStatus>("start_live_translate", {
-                              sourceLang: "en",
-                              targetLang: "fa",
-                              captureMode: savedMode,
-                              onlineTranslation: false,
-                              translateProvider: "local",
-                              targetPid: savedMode === "app" && savedPid ? savedPid : null,
-                              targetAppName: savedMode === "app" ? savedAppName : null,
-                            })
-                              .then((st) => {
-                                setIslandTranslateStatus(st);
-                                setLiveSubActive(st.running);
-                              })
-                              .catch(() => {});
-                          }
-                        }}
-                      >
-                        {islandTranslateStatus.running && islandTranslateStatus.translate_provider === "local"
-                          ? t(language, "stopLocalTranslateBtn")
-                          : t(language, "startLocalTranslateBtn")}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {islandTranslateStatus?.installed && (
-                  <div className="panel-line">
-                    <span className="panel-title">{t(language, "onlineEngineTitle")}</span>
-                    <div className="panel-controls">
-                      <button
-                        type="button"
-                        className={`mini-btn${islandTranslateStatus.running && islandTranslateStatus.translate_provider !== "local" ? " danger-btn" : " primary-btn"}`}
-                        onClick={() => {
-                          if (islandTranslateStatus.running && islandTranslateStatus.translate_provider !== "local") {
-                            invoke<TranslateEngineStatus>("stop_live_translate")
-                              .then((st) => {
-                                setIslandTranslateStatus(st);
-                                setLiveSubActive(st.running);
-                              })
-                              .catch(() => {});
-                          } else {
-                            const savedMode = window.localStorage.getItem("nexora-translate-capture-mode") || "system";
-                            const savedPidRaw = window.localStorage.getItem("nexora-translate-target-pid");
-                            const savedPid = savedPidRaw ? Number(savedPidRaw) : islandTranslateStatus.target_pid;
-                            const savedAppName = window.localStorage.getItem("nexora-translate-target-app") || islandTranslateStatus.target_app_name;
-                            const onlineProv =
-                              islandTranslateStatus.translate_provider &&
-                              islandTranslateStatus.translate_provider !== "local" &&
-                              islandTranslateStatus.translate_provider !== "none"
-                                ? islandTranslateStatus.translate_provider
-                                : "google_free";
-                            invoke<TranslateEngineStatus>("start_live_translate", {
-                              sourceLang: islandTranslateStatus.source_lang || "en",
-                              targetLang: islandTranslateStatus.target_lang || "fa",
-                              captureMode: savedMode,
-                              onlineTranslation: true,
-                              translateProvider: onlineProv,
-                              targetPid: savedMode === "app" && savedPid ? savedPid : null,
-                              targetAppName: savedMode === "app" ? savedAppName : null,
-                            })
-                              .then((st) => {
-                                setIslandTranslateStatus(st);
-                                setLiveSubActive(st.running);
-                              })
-                              .catch(() => {});
-                          }
-                        }}
-                      >
-                        {islandTranslateStatus.running && islandTranslateStatus.translate_provider !== "local"
-                          ? t(language, "stopOnlineTranslateBtn")
-                          : t(language, "startOnlineTranslateBtn")}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {islandDubbingStatus?.ready && (
-                  <div className="panel-line">
-                    <span className="panel-title">{t(language, "dubbingEngineTitle")}</span>
-                    <div className="panel-controls">
-                      <button
-                        type="button"
-                        className={`mini-btn${islandDubbingStatus.running ? " danger-btn" : " primary-btn"}`}
-                        onClick={() => {
-                          if (islandDubbingStatus.running) {
-                            invoke<DubbingStatus>("stop_live_dubbing")
-                              .then(setIslandDubbingStatus)
-                              .catch(() => {});
-                          } else {
-                            const savedMode = window.localStorage.getItem("nexora-translate-capture-mode") || "system";
-                            const savedPidRaw = window.localStorage.getItem("nexora-translate-target-pid");
-                            const savedPid = savedPidRaw ? Number(savedPidRaw) : islandDubbingStatus.target_pid;
-                            const savedAppName = window.localStorage.getItem("nexora-translate-target-app") || islandDubbingStatus.target_app_name;
-                            invoke<DubbingStatus>("start_live_dubbing", {
-                              captureMode: savedMode,
-                              targetPid: savedMode === "app" && savedPid ? savedPid : null,
-                              targetAppName: savedMode === "app" ? savedAppName : null,
-                              voiceId: islandDubbingStatus.voice_id,
-                              duckPercent: islandDubbingStatus.duck_percent,
-                              speechRatePct: islandDubbingStatus.speech_rate_pct,
-                              autoGenderVoice: islandDubbingStatus.auto_gender_voice,
-                              femaleVoiceId: islandDubbingStatus.female_voice_id,
-                            })
-                              .then(setIslandDubbingStatus)
-                              .catch(() => {});
-                          }
-                        }}
-                      >
-                        {islandDubbingStatus.running
-                          ? t(language, "stopDubbingBtn")
-                          : t(language, "startDubbingBtn")}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div className="quick-actions">
-                  <button type="button" className="mini-btn" onClick={openSettings}>
-                    {t(language, "openEngineSettingsBtn")}
-                  </button>
-                </div>
-              </div>
-            )}
-            {tab === "quick" && (
-              <div className="island-panel" role="tabpanel">
-                <div className="settings-row">
-                  <span className="settings-row-text">
-                    <span>{t(language, "quickTheme")}</span>
-                    <span className="settings-row-desc">
-                      {THEME_DESCRIPTIONS[language][theme]}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="mini-btn"
-                    onClick={cycleQuickTheme}
-                    disabled={!settings}
-                  >
-                    {currentTheme.name}
-                  </button>
-                </div>
-
-                <div className="settings-row">
-                  <span className="settings-row-text">
-                    <span>{t(language, "alwaysOnTop")}</span>
-                    <span className="settings-row-desc">
-                      {t(language, "alwaysOnTopDesc")}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="mini-btn"
-                    onClick={() => toggleQuickSetting("always_on_top")}
-                    disabled={!settings}
-                  >
-                    {settings ? onOff(settings.always_on_top, language) : "—"}
-                  </button>
-                </div>
-                <div className="settings-row">
-                  <span className="settings-row-text">
-                    <span>{t(language, "clock24h")}</span>
-                    <span className="settings-row-desc">
-                      {t(language, "clock24hDesc")}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="mini-btn"
-                    onClick={() => toggleQuickSetting("clock_24h")}
-                    disabled={!settings}
-                  >
-                    {settings ? onOff(settings.clock_24h, language) : "—"}
-                  </button>
-                </div>
-                <div className="quick-actions">
-                  <button
-                    type="button"
-                    className="mini-btn"
-                    onClick={openSettings}
-                  >
-                    {t(language, "openSettings")}
-                  </button>
-                </div>
-              </div>
-            )}
+            <NexoraWorkspace
+              language={language}
+              initialView={
+                tab === "notifications"
+                  ? "activity"
+                  : tab === "media"
+                    ? "media"
+                    : tab === "widgets"
+                      ? "widgets"
+                      : "overview"
+              }
+              modeReason={resolvedIsland.reason}
+              widgetInstances={widgetInstances}
+              onReorderWidgets={handleReorderWidgets}
+              onUpdateWidgetInstance={handleUpdateWidgetInstance}
+              onResetWidgets={() => setWidgetInstances(resetWidgetLayout())}
+              widgetData={{
+                language,
+                cpuPercent: stats ? stats.cpu_percent : null,
+                ramPercent: stats ? stats.memory_percent : null,
+                gpuPercent: stats?.gpu_percent ?? null,
+                gpuMemUsedMb: stats?.gpu_mem_used_mb ?? null,
+                gpuMemTotalMb: stats?.gpu_mem_total_mb ?? null,
+                gpuTempC: stats?.gpu_temp_c ?? null,
+                netUpText:
+                  stats?.net_up_kbps != null
+                    ? formatSpeed(stats.net_up_kbps, displaySettings.speedUnit)
+                    : "—",
+                netDownText:
+                  stats?.net_down_kbps != null
+                    ? formatSpeed(stats.net_down_kbps, displaySettings.speedUnit)
+                    : "—",
+                batteryPercent: stats?.battery_percent ?? null,
+                batteryCharging: stats?.battery_charging ?? null,
+                clockText: clockTime(
+                  now,
+                  displaySettings.clock24h,
+                  displaySettings.showSeconds,
+                ),
+                dateText: `${clockParts.gregorian} · ${clockParts.jalali}`,
+                media,
+                liveSubActive,
+                liveDubActive: Boolean(islandDubbingStatus?.running),
+                onMediaCommand: sendMediaCommand,
+                onToggleSubtitles: () => toggleEngineTranslate("local"),
+                onToggleDubbing: toggleLiveDubbingQuick,
+              }}
+              openApps={taskbarWindows}
+              onActivateApp={activateTaskbarWindow}
+              notifications={notifications}
+              unreadCount={unreadCount}
+              onDismissNotification={dismissNotification}
+              onClearNotifications={clearNotifications}
+              foregroundCtx={foregroundCtx}
+              keepOpen={keepOpen}
+              onToggleKeepOpen={toggleKeepOpen}
+              onOpenStudio={openSettings}
+              onCycleTheme={cycleQuickTheme}
+              themeName={currentTheme.name}
+            />
               </>
             )}
           </>
