@@ -1,4 +1,8 @@
-import type { IslandMode } from "../../types/nexora2";
+import type { AdaptiveRule, IslandMode } from "../../types/nexora2";
+import {
+  DEFAULT_ADAPTIVE_RULES,
+  evaluateAdaptiveRules,
+} from "../../adaptive/rulesEngine";
 
 export type IslandModePreference =
   | "auto"
@@ -19,6 +23,7 @@ export interface IslandModeResolution {
   mode: IslandMode;
   isAuto: boolean;
   reason: string;
+  matchedRuleId?: string;
 }
 
 export const ISLAND_MODE_OPTIONS: readonly {
@@ -34,14 +39,13 @@ export const ISLAND_MODE_OPTIONS: readonly {
 ];
 
 /**
- * Pure 7-state Dynamic Island resolver.
+ * Pure 7-state Dynamic Island resolver backed by the Adaptive Rules Engine.
  * Priority order:
  * 1. Expanded Workspace (`expanded`)
  * 2. Active Notification Toast (`notification`) unless suppressed in Focus mode
  * 3. Manual user mode selection (`compact` / `media` / `system` / `focus` / `custom`)
- * 4. Automatic Gaming / Focus detection (`focus`)
- * 5. Automatic Media playback detection (`media`)
- * 6. Default minimal Compact state (`compact`)
+ * 4. Enabled Adaptive Rules (`process_running` > `fullscreen_active` > `media_playing`)
+ * 5. Default minimal Compact state (`compact`)
  */
 export function resolveIslandMode(input: {
   visible: "hidden" | "compact" | "expanded";
@@ -52,27 +56,33 @@ export function resolveIslandMode(input: {
   fullscreenBehavior: "focus" | "hide" | "keep";
   hasActiveToast: boolean;
   focusSuppressNotifications: boolean;
+  rules?: readonly AdaptiveRule[];
 }): IslandModeResolution {
   if (input.visible === "expanded") {
     return { mode: "expanded", isAuto: false, reason: "Workspace" };
   }
 
-  const autoFocusActive = Boolean(
-    input.foreground &&
-      (input.foreground.is_likely_game ||
-        (input.foreground.is_fullscreen &&
-          input.fullscreenBehavior === "focus")),
+  const ruleMatch = evaluateAdaptiveRules(
+    input.rules ?? DEFAULT_ADAPTIVE_RULES,
+    {
+      foreground: input.foreground,
+      mediaPlaying: input.mediaPlaying,
+      mediaSource: input.mediaSource,
+      fullscreenBehavior: input.fullscreenBehavior,
+    },
   );
 
-  const inFocus =
-    input.preference === "focus" ||
-    (input.preference === "auto" && autoFocusActive);
+  const suppressToast =
+    (input.preference === "focus" && input.focusSuppressNotifications) ||
+    (input.preference === "auto" &&
+      Boolean(ruleMatch?.suppressNotifications) &&
+      input.focusSuppressNotifications);
 
-  if (input.hasActiveToast && !(inFocus && input.focusSuppressNotifications)) {
+  if (input.hasActiveToast && !suppressToast) {
     return { mode: "notification", isAuto: true, reason: "Notification" };
   }
 
-  // Manual user choice always overrides automatic rules
+  // Rule 04: Manual user choice always overrides automatic rules
   if (input.preference !== "auto") {
     return {
       mode: input.preference,
@@ -81,14 +91,13 @@ export function resolveIslandMode(input: {
     };
   }
 
-  if (autoFocusActive) {
-    const app = input.foreground?.process_name || "Fullscreen";
-    return { mode: "focus", isAuto: true, reason: `Auto · ${app}` };
-  }
-
-  if (input.mediaPlaying) {
-    const src = input.mediaSource?.trim() || "Media";
-    return { mode: "media", isAuto: true, reason: `Auto · ${src}` };
+  if (ruleMatch) {
+    return {
+      mode: ruleMatch.mode,
+      isAuto: true,
+      reason: ruleMatch.reason,
+      matchedRuleId: ruleMatch.ruleId,
+    };
   }
 
   return { mode: "compact", isAuto: true, reason: "Compact" };

@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import type {
+  AdaptiveRule,
   NexoraProfile,
   StudioSection,
   WidgetCategory,
@@ -29,6 +30,10 @@ import {
   applyProfileLayout,
   saveProfiles,
 } from "./profilesStore";
+import {
+  resetAdaptiveRules,
+  saveAdaptiveRules,
+} from "../adaptive/rulesEngine";
 
 export const STUDIO_NAV_ITEMS: readonly {
   id: StudioSection;
@@ -443,6 +448,8 @@ export const StudioBehaviorPanel = memo(function StudioBehaviorPanel({
   islandModePref,
   fullscreenBehavior,
   focusSuppressNotif,
+  adaptiveRules,
+  onChangeAdaptiveRules,
   onChangeModePref,
   onChangeFullscreen,
   onToggleFocusSuppress,
@@ -451,11 +458,37 @@ export const StudioBehaviorPanel = memo(function StudioBehaviorPanel({
   islandModePref: IslandModePreference;
   fullscreenBehavior: "focus" | "hide" | "keep";
   focusSuppressNotif: boolean;
+  adaptiveRules: AdaptiveRule[];
+  onChangeAdaptiveRules: (rules: AdaptiveRule[]) => void;
   onChangeModePref: (m: IslandModePreference) => void;
   onChangeFullscreen: (b: "focus" | "hide" | "keep") => void;
   onToggleFocusSuppress: (v: boolean) => void;
 }) {
   const fa = language === "fa";
+  const [newRuleProc, setNewRuleProc] = useState("");
+
+  const updateRule = (id: string, fn: (r: AdaptiveRule) => AdaptiveRule) => {
+    const next = adaptiveRules.map((r) => (r.id === id ? fn(r) : r));
+    saveAdaptiveRules(next);
+    onChangeAdaptiveRules(next);
+  };
+
+  const addProcessRule = () => {
+    const proc = newRuleProc.trim().toLowerCase();
+    if (!proc) return;
+    const created: AdaptiveRule = {
+      id: `rule-custom-${Date.now()}`,
+      name: proc.replace(/\.exe$/i, ""),
+      enabled: true,
+      condition: { type: "process_running", processNames: [proc] },
+      action: { profileId: "gaming", islandMode: "focus", suppressNotifications: true },
+    };
+    const next = [...adaptiveRules, created];
+    saveAdaptiveRules(next);
+    onChangeAdaptiveRules(next);
+    setNewRuleProc("");
+  };
+
   return (
     <div className="nx-studio-stack nx-anim-fade-up">
       <NxSectionHeader
@@ -533,6 +566,68 @@ export const StudioBehaviorPanel = memo(function StudioBehaviorPanel({
           />
         }
       />
+
+      <NxCard
+        title={fa ? "قوانین تطبیقی (Adaptive Rules)" : "Adaptive Rules Engine"}
+        subtitle={
+          fa
+            ? "قوانین خودکار برای بازی، رسانه و تمام‌صفحه. انتخاب دستی حالت آیلند همیشه اولویت بالاتری دارد."
+            : "Automatic rules for games, media, and fullscreen apps. Manual mode selections always take priority."
+        }
+        badge={
+          <NxButton
+            variant="ghost"
+            onClick={() => onChangeAdaptiveRules(resetAdaptiveRules())}
+          >
+            {fa ? "بازنشانی قوانین" : "Reset Rules"}
+          </NxButton>
+        }
+      >
+        <div className="nx-layout-list">
+          {adaptiveRules.map((rule) => (
+            <div key={rule.id} className="nx-layout-row" style={{ cursor: "default" }}>
+              <div className="nx-layout-row-info">
+                <div className="nx-card-title">{rule.name}</div>
+                <div className="nx-card-subtitle">
+                  {rule.condition.type === "process_running"
+                    ? `IF process: ${rule.condition.processNames.slice(0, 4).join(", ")}${
+                        rule.condition.processNames.length > 4 ? "…" : ""
+                      } → ${rule.action.islandMode}`
+                    : rule.condition.type === "media_playing"
+                      ? `IF media playing (${rule.condition.sourceFilter || "any player"}) → ${rule.action.islandMode}`
+                      : `IF fullscreen app active → ${rule.action.islandMode}`}
+                </div>
+              </div>
+              <div className="nx-layout-row-controls">
+                <NxBadge tone={rule.enabled ? "accent" : "neutral"}>
+                  {rule.action.islandMode}
+                </NxBadge>
+                <NxSwitch
+                  checked={rule.enabled}
+                  ariaLabel={rule.name}
+                  onChange={(enabled) => updateRule(rule.id, (r) => ({ ...r, enabled }))}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="nx-studio-toolbar" style={{ marginTop: 10 }}>
+          <input
+            type="text"
+            className="nx-studio-search"
+            value={newRuleProc}
+            onChange={(e) => setNewRuleProc(e.target.value)}
+            placeholder={
+              fa
+                ? "افزودن برنامه/بازی جدید (مثلاً valorant.exe)..."
+                : "Add custom app/game exe (e.g. blender.exe)..."
+            }
+          />
+          <NxButton variant="primary" onClick={addProcessRule}>
+            {fa ? "+ افزودن قانون" : "+ Add Rule"}
+          </NxButton>
+        </div>
+      </NxCard>
     </div>
   );
 });

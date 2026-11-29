@@ -6,7 +6,8 @@ import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference,
 import type { WidgetInstance } from "./types/nexora2";
 import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout } from "./widgets/registry";
 import { NexoraWorkspace } from "./components/workspace/NexoraWorkspace";
-import type { NexoraProfile, StudioSection } from "./types/nexora2";
+import type { AdaptiveRule, NexoraProfile, StudioSection } from "./types/nexora2";
+import { ADAPTIVE_RULES_STORAGE_KEY, loadAdaptiveRules } from "./adaptive/rulesEngine";
 import { loadActiveProfileId, loadProfiles, saveActiveProfileId } from "./studio/profilesStore";
 import {
   STUDIO_NAV_ITEMS,
@@ -924,11 +925,16 @@ function IslandApp() {
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>(() =>
     loadWidgetLayout(),
   );
+  const [adaptiveRules, setAdaptiveRules] = useState<AdaptiveRule[]>(() =>
+    loadAdaptiveRules(),
+  );
 
   useEffect(() => {
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === "nexora-2-widget-layout-v1") {
         setWidgetInstances(loadWidgetLayout());
+      } else if (ev.key === ADAPTIVE_RULES_STORAGE_KEY) {
+        setAdaptiveRules(loadAdaptiveRules());
       }
     };
     window.addEventListener("storage", onStorage);
@@ -1003,6 +1009,7 @@ function IslandApp() {
         fullscreenBehavior,
         hasActiveToast: Boolean(toastNotif),
         focusSuppressNotifications: settings?.focus_suppress_notifications ?? true,
+        rules: adaptiveRules,
       }),
     [
       visible,
@@ -1013,6 +1020,7 @@ function IslandApp() {
       fullscreenBehavior,
       toastNotif,
       settings?.focus_suppress_notifications,
+      adaptiveRules,
     ],
   );
 
@@ -3229,6 +3237,9 @@ function SettingsView() {
   const [activeProfileId, setActiveProfileId] = useState<string>(() =>
     loadActiveProfileId(),
   );
+  const [studioRules, setStudioRules] = useState<AdaptiveRule[]>(() =>
+    loadAdaptiveRules(),
+  );
 
   useEffect(() => {
     const consumeNav = () => {
@@ -3777,6 +3788,8 @@ function SettingsView() {
       {section === "behavior" && (
         <StudioBehaviorPanel
           language={language}
+          adaptiveRules={studioRules}
+          onChangeAdaptiveRules={setStudioRules}
           islandModePref={settings?.island_mode_preference ?? "auto"}
           fullscreenBehavior={settings?.fullscreen_behavior ?? "focus"}
           focusSuppressNotif={settings?.focus_suppress_notifications ?? true}
