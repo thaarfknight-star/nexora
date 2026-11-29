@@ -2,19 +2,23 @@ use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     image::Image,
-    menu::{MenuBuilder, MenuEvent},
+    menu::{MenuBuilder, MenuEvent, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle, Emitter, Manager,
 };
 
 /// Menu item ids.
+pub const MENU_OPEN_WORKSPACE: &str = "open_workspace";
 pub const MENU_SHOW_HIDE: &str = "show_hide";
+pub const MENU_PROFILE_MINIMAL: &str = "profile_minimal";
+pub const MENU_PROFILE_MEDIA: &str = "profile_media";
+pub const MENU_PROFILE_GAMING: &str = "profile_gaming";
+pub const MENU_PROFILE_PRODUCTIVITY: &str = "profile_productivity";
 pub const MENU_SETTINGS: &str = "settings";
 pub const MENU_QUIT: &str = "quit";
 
-/// Number of entries in the tray menu (toggle, separator, settings,
-/// separator, quit).
-pub const MENU_ITEM_COUNT: usize = 5;
+/// Number of top-level entries in the redesigned NEXORA 2.0 tray menu.
+pub const MENU_ITEM_COUNT: usize = 7;
 
 static TRAY_BUILT: AtomicBool = AtomicBool::new(false);
 
@@ -51,10 +55,14 @@ fn toggle_main_window(app: &AppHandle) {
     }
 }
 
-/// Quits Nexora, restoring the taskbar first so the desktop is never
-/// left without a taskbar. The restore is the watchdog's canonical one
-/// (both tray classes, with retries); tray.rs must not redeclare the
-/// same Win32 symbols (CI denies clashing extern declarations).
+fn open_workspace(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+    let _ = app.emit("tray-open-workspace", ());
+}
+
+/// Quits NEXORA cleanly without touching the native Windows Taskbar.
 pub fn quit(app: &AppHandle) {
     crate::updater::prepare_for_update_exit("tray-quit");
     app.exit(0);
@@ -62,33 +70,55 @@ pub fn quit(app: &AppHandle) {
 
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().0.as_str() {
+        MENU_OPEN_WORKSPACE => open_workspace(app),
         MENU_SHOW_HIDE => toggle_main_window(app),
+        MENU_PROFILE_MINIMAL => {
+            let _ = app.emit("tray-select-profile", "minimal");
+        }
+        MENU_PROFILE_MEDIA => {
+            let _ = app.emit("tray-select-profile", "media");
+        }
+        MENU_PROFILE_GAMING => {
+            let _ = app.emit("tray-select-profile", "gaming");
+        }
+        MENU_PROFILE_PRODUCTIVITY => {
+            let _ = app.emit("tray-select-profile", "productivity");
+        }
         MENU_SETTINGS => crate::open_settings_window(app),
         MENU_QUIT => quit(app),
         _ => {}
     }
 }
 
-/// Builds the real tray icon and menu. Called once from the `setup`
-/// hook in `lib.rs`.
-/// - Left-click toggles the island window; right-click opens the menu.
-/// - "Show / Hide Nexora" toggles the island window.
-/// - "Settings" opens the standalone Settings window (see
-///   `crate::open_settings_window`).
-/// - "Quit Nexora" restores the taskbar and exits.
+/// Builds the lightweight NEXORA 2.0 system tray icon and menu:
+/// - Open Workspace
+/// - Toggle Island
+/// - Profiles submenu (Minimal, Media, Gaming, Productivity)
+/// - Open NEXORA Studio
+/// - Exit NEXORA
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
-    let menu = MenuBuilder::new(app)
-        .text(MENU_SHOW_HIDE, "Show / Hide Nexora")
-        .separator()
-        .text(MENU_SETTINGS, "Settings")
-        .separator()
-        .text(MENU_QUIT, "Quit Nexora")
+    let profiles_submenu = SubmenuBuilder::new(app, "Profiles")
+        .text(MENU_PROFILE_MINIMAL, "Minimal")
+        .text(MENU_PROFILE_MEDIA, "Media")
+        .text(MENU_PROFILE_GAMING, "Gaming")
+        .text(MENU_PROFILE_PRODUCTIVITY, "Productivity")
         .build()?;
+
+    let menu = MenuBuilder::new(app)
+        .text(MENU_OPEN_WORKSPACE, "Open Workspace")
+        .text(MENU_SHOW_HIDE, "Toggle Island")
+        .separator()
+        .item(&profiles_submenu)
+        .text(MENU_SETTINGS, "Open NEXORA Studio")
+        .separator()
+        .text(MENU_QUIT, "Exit NEXORA")
+        .build()?;
+
     let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
     TrayIconBuilder::new()
         .menu(&menu)
         .icon(icon)
-        .tooltip("Nexora")
+        .tooltip("NEXORA 2.0")
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu_event)
         .on_tray_icon_event(|tray, event| {

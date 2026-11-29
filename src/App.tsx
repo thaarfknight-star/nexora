@@ -8,7 +8,7 @@ import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout }
 import { NexoraWorkspace } from "./components/workspace/NexoraWorkspace";
 import type { AdaptiveRule, NexoraProfile, StudioSection } from "./types/nexora2";
 import { ADAPTIVE_RULES_STORAGE_KEY, loadAdaptiveRules } from "./adaptive/rulesEngine";
-import { loadActiveProfileId, loadProfiles, saveActiveProfileId } from "./studio/profilesStore";
+import { applyProfileLayout, loadActiveProfileId, loadProfiles, saveActiveProfileId } from "./studio/profilesStore";
 import {
   STUDIO_NAV_ITEMS,
   StudioAboutPanel,
@@ -1504,7 +1504,43 @@ function IslandApp() {
     // -> hidden. Unlike Esc it also closes a pinned island: it is the
     // explicit toggle. It never dismisses the onboarding mid-read
     // (same guard as Esc).
-    let unlistenHotkey: (() => void) | undefined;
+    let unlistenTrayWorkspace: (() => void) | undefined;
+    listen("tray-open-workspace", () => {
+      showIsland("expanded", "tray-open-workspace");
+    })
+      .then((stop) => {
+        unlistenTrayWorkspace = stop;
+      })
+      .catch(() => {});
+
+    let unlistenTrayProfile: (() => void) | undefined;
+    listen<string>("tray-select-profile", (ev) => {
+      const targetId = ev.payload;
+      const profiles = loadProfiles();
+      const matched = profiles.find((p) => p.id === targetId);
+      if (matched) {
+        applyProfileLayout(matched);
+        setWidgetInstances(loadWidgetLayout());
+        invoke<NexoraSettings>("get_settings")
+          .then((cur) => {
+            const pref =
+              matched.islandMode === "expanded" || matched.islandMode === "notification"
+                ? "auto"
+                : matched.islandMode;
+            return invoke<NexoraSettings>("set_settings", {
+              settings: { ...cur, island_mode_preference: pref },
+            });
+          })
+          .then(setSettings)
+          .catch(() => {});
+      }
+    })
+      .then((stop) => {
+        unlistenTrayProfile = stop;
+      })
+      .catch(() => {});
+
+        let unlistenHotkey: (() => void) | undefined;
     listen("island-hotkey", () => {
       showIsland(
         nextVisible(visibleRef.current, "hotkey", machineGuards()),
@@ -1569,6 +1605,8 @@ function IslandApp() {
       unlisten?.();
       unlistenNotifications?.();
       unlistenHotZone?.();
+      unlistenTrayWorkspace?.();
+      unlistenTrayProfile?.();
       unlistenHotkey?.();
     };
     // Runs once on mount.
@@ -3767,7 +3805,7 @@ function SettingsView() {
           themeName={themeById(theme).name}
           islandMode={settings?.island_mode_preference ?? "auto"}
           activeWidgetCount={studioWidgets.filter((w) => w.enabled).length}
-          appVersion="2.0.0-beta"
+          appVersion="2.0.0"
           onNavigate={setSection}
         />
       )}
@@ -3828,7 +3866,7 @@ function SettingsView() {
       )}
       {section === "extensions" && <StudioExtensionsPanel language={language} />}
       {section === "about" && (
-        <StudioAboutPanel language={language} appVersion="2.0.0-beta" />
+        <StudioAboutPanel language={language} appVersion="2.0.0" />
       )}
       {section === "appearance" && (
         <>

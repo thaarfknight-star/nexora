@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0] - 2026-11-29
+
+### NEXORA 2.0 — Complete Adaptive Desktop Control Environment
+- **Design System & 6 Reusable Themes**: Introduced centralized design tokens (`#090A0F` Near Black, `#17181E` Graphite, `#713BFF` Electric Indigo, `#A78BFA` Soft Violet), unified motion standards (`prefers-reduced-motion`-aware), shared UI primitives, and 6 themes (**Liquid Glass**, **Midnight**, **Graphite**, **Pure Black**, **Aurora**, and **Minimal** light theme) with seamless legacy theme migration.
+- **Dynamic Island 2.0 (7 Adaptive States)**: Redesigned the floating Island around 7 contextual modes (**Compact**, **Expanded**, **Media**, **System**, **Gaming / Focus**, **Notification**, and **Custom**) with a read-only Windows foreground-app & fullscreen detector (`src-tauri/src/adaptive.rs`), extended NVML GPU VRAM/temperature and Windows battery telemetry (`src-tauri/src/stats.rs`), and an instant Mode Switcher strip.
+- **Modular Widget Engine & Registry**: Added a centralized 13-widget registry (`src/widgets/registry.ts`) with native drag-and-drop reordering, live `S/M/L` resizing, Quick Notes, Focus Timer, live System/Media/Engine widgets, and cross-window persistence.
+- **NEXORA Workspace**: Replaced crowded expanded tabs with a clean 5-view Workspace (**Overview**, **Widgets**, **Media**, **Controls**, **Activity**).
+- **NEXORA Studio & Visual Layout Editor**: Upgraded Settings into an 11-section management studio (**Dashboard**, **Appearance**, **Visual Layout Editor** with live Compact/Expanded preview, **Widget Library**, **Behavior**, **Integrations**, **Profiles** with Minimal/Media/Gaming/Productivity + JSON Export/Import, **Performance**, **Updates**, **Extensions**, and **About**).
+- **Adaptive Behavior Rules Engine & Redesigned System Tray**: Added editable priority-ordered rules (Gaming, Fullscreen, Media, Manual Override) and a streamlined System Tray (`Open Workspace`, `Toggle Island`, `Profiles` submenu, `Open NEXORA Studio`, `Exit NEXORA`) while keeping the native Windows Taskbar 100% intact.
+
+
 ## [0.2.32] - 2026-11-27
 
 ### Bug Fixes
