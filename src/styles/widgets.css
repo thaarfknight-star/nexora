@@ -1,0 +1,144 @@
+/* ==========================================================================
+   NEXORA 2.0 — Phase 4: Modular Widget Engine Grid & Cards
+   ========================================================================== */
+
+.nx-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 225px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.nx-widget-slot {
+  cursor: grab;
+  transition: transform var(--nx-dur-fast) var(--nx-ease-out), opacity var(--nx-dur-fast) ease;
+}
+
+.nx-widget-slot:active {
+  cursor: grabbing;
+}
+
+.nx-widget-slot.nx-widget-span-2 {
+  grid-column: span 2;
+}
+
+.nx-widget-slot.drag-over .nx-widget-card {
+  border-color: var(--nx-accent-secondary);
+  box-shadow: 0 0 0 1px var(--nx-accent-primary);
+}
+
+.nx-widget-card {
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+}
+
+.nx-widget-card .nx-card-header {
+  margin-bottom: 6px;
+}
+
+.nx-widget-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nx-widget-tool-btn {
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--nx-border-subtle);
+  background: transparent;
+  color: var(--island-subtext);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nx-widget-tool-btn:hover {
+  color: var(--island-text);
+  border-color: var(--nx-border-default);
+}
+
+.nx-widget-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nx-widget-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nx-widget-big-val {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--nx-font-mono);
+  color: var(--island-text);
+}
+
+.nx-widget-net {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  font-family: var(--nx-font-mono);
+  color: var(--island-text);
+}
+
+.nx-widget-media {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nx-widget-media-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nx-widget-notes {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  border-radius: 8px;
+  border: 1px solid var(--nx-border-subtle);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--island-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.nx-widget-notes:focus {
+  border-color: var(--nx-accent-border);
+}
+
+.nx-widget-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nx-widget-timer-val {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--nx-font-mono);
+  color: var(--island-text);
+}
+
+.nx-widget-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

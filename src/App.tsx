@@ -3,6 +3,9 @@ import { latestReleaseNote } from "./releaseNotes";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopWallpaperRefraction, LiquidGlass, type LiquidGlassQuality, type LiquidGlassStyle, useEffectiveLiquidGlassQuality } from "./LiquidGlass";
 import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference, resolveIslandMode } from "./components/island/IslandModeController";
+import type { WidgetInstance } from "./types/nexora2";
+import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout } from "./widgets/registry";
+import { ModularWidgetGrid } from "./widgets/WidgetRenderer";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -700,7 +703,7 @@ function IslandApp() {
       window.clearInterval(pollVisual);
     };
   }, []);
-  const [tab, setTab] = useState<IslandTab>("media");
+  const [tab, setTab] = useState<"widgets" | IslandTab>("media");
   // First-run onboarding (design artifact): three pages shown in the
   // expanded panel instead of the tabs, until the user finishes page
   // 3. Completion lives in localStorage only — no settings field.
@@ -906,6 +909,40 @@ function IslandApp() {
     settings?.liquid_glass_style === "refraction" ? "refraction" : "clear";
   const islandPillRef = useRef<HTMLElement | null>(null);
   const [foregroundCtx, setForegroundCtx] = useState<ForegroundContext | null>(null);
+  const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>(() =>
+    loadWidgetLayout(),
+  );
+
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === "nexora-2-widget-layout-v1") {
+        setWidgetInstances(loadWidgetLayout());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const handleReorderWidgets = useCallback((fromId: string, toId: string) => {
+    setWidgetInstances((prev) => {
+      const next = reorderWidgets(prev, fromId, toId);
+      saveWidgetLayout(next);
+      return next;
+    });
+  }, []);
+
+  const handleUpdateWidgetInstance = useCallback(
+    (widgetId: string, patch: Partial<WidgetInstance>) => {
+      setWidgetInstances((prev) => {
+        const next = prev.map((w) =>
+          w.widgetId === widgetId ? { ...w, ...patch } : w,
+        );
+        saveWidgetLayout(next);
+        return next;
+      });
+    },
+    [],
+  );
   const [toastNotif, setToastNotif] = useState<NotificationItem | null>(null);
   const lastNotifIdRef = useRef<string | null>(null);
 
@@ -2562,6 +2599,15 @@ function IslandApp() {
               role="tablist"
               aria-label={t(language, "islandPanels")}
             >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "widgets"}
+                className={`island-tab${tab === "widgets" ? " active" : ""}`}
+                onClick={() => setTab("widgets")}
+              >
+                {language === "fa" ? "ویجت‌ها" : "Widgets"}
+              </button>
               {tabs.map((candidate) => (
                 <button
                   key={candidate.id}
@@ -2863,6 +2909,57 @@ function IslandApp() {
                     {media ? media.playback_status : "—"}
                   </span>
                 </div>
+              </div>
+            )}
+            {tab === "widgets" && (
+              <div className="island-panel" role="tabpanel">
+                <ModularWidgetGrid
+                  instances={widgetInstances}
+                  onReorder={handleReorderWidgets}
+                  onUpdateInstance={handleUpdateWidgetInstance}
+                  data={{
+                    language,
+                    cpuPercent: stats ? stats.cpu_percent : null,
+                    ramPercent: stats ? stats.memory_percent : null,
+                    gpuPercent: stats?.gpu_percent ?? null,
+                    gpuMemUsedMb: stats?.gpu_mem_used_mb ?? null,
+                    gpuMemTotalMb: stats?.gpu_mem_total_mb ?? null,
+                    gpuTempC: stats?.gpu_temp_c ?? null,
+                    netUpText:
+                      stats?.net_up_kbps != null
+                        ? formatSpeed(stats.net_up_kbps, displaySettings.speedUnit)
+                        : "—",
+                    netDownText:
+                      stats?.net_down_kbps != null
+                        ? formatSpeed(stats.net_down_kbps, displaySettings.speedUnit)
+                        : "—",
+                    batteryPercent: stats?.battery_percent ?? null,
+                    batteryCharging: stats?.battery_charging ?? null,
+                    clockText: clockTime(
+                      now,
+                      displaySettings.clock24h,
+                      displaySettings.showSeconds,
+                    ),
+                    dateText: `${clockParts.gregorian} · ${clockParts.jalali}`,
+                    media,
+                    liveSubActive,
+                    liveDubActive: Boolean(islandDubbingStatus?.running),
+                    onMediaCommand: sendMediaCommand,
+                    onToggleSubtitles: () => toggleEngineTranslate("local"),
+                    onToggleDubbing: toggleLiveDubbingQuick,
+                  }}
+                />
+                {widgetInstances.some((w) => !w.enabled) && (
+                  <div style={{ marginTop: 6, display: "flex", justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      onClick={() => setWidgetInstances(resetWidgetLayout())}
+                    >
+                      {language === "fa" ? "بازگردانی همه ویجت‌ها" : "Restore default widgets"}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             {tab === "stats" && (
