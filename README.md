@@ -176,5 +176,5 @@ Dual-licensed under either:
 at your option (`MIT OR Apache-2.0`). See [COPYRIGHT](COPYRIGHT) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party notices.
 
 <p align="center">
-  <a href="https://star-history.com/#thaarfknight-star/nexora&Date"><img src="https://api.star-history.com/svg?repos=thaarfknight-star/nexora&type=Date" alt="Star history" width="600"></a>
+  <a href="https://github.com/thaarfknight-star/nexora/stargazers"><img src="docs/media/star-history.svg" alt="NEXORA Star History" width="680"></a>
 </p>
