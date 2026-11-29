@@ -17,6 +17,26 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.0.1",
+    date: "2026-11-29",
+    title: {
+      en: "NEXORA 2.0.1 — Hover Animations Removed",
+      fa: "نکسورا ۲.۰.۱ — حذف انیمیشن‌های هاور",
+    },
+    features: {
+      en: [],
+      fa: [],
+    },
+    fixes: {
+      en: [
+        "Removed all Dynamic Island theme hover animations (sheen sweep, glow pulse, and hover lift/scale transforms) and button hover scale/translate motion for a calmer, steadier desktop experience.",
+      ],
+      fa: [
+        "تمام انیمیشن‌های هاور داینامیک آیلند (درخشش، پالس نور، جابه‌جایی و بزرگ‌نمایی) و افکت‌های حرکتی هاور روی دکمه‌ها برای تجربه‌ای آرام‌تر و ثابت‌تر حذف شد.",
+      ],
+    },
+  },
+  {
     version: "2.0.0",
     date: "2026-11-29",
     title: {

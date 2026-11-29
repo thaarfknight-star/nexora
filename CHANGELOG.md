@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.1] - 2026-11-29
+
+### UI Polish
+- **Removed Hover Animations**: Removed all Dynamic Island theme hover animations (sheen sweeps, neon/aurora/sunset/midnight/forest hover pulses, and pill hover lift/scale transforms) as well as hover scale/translate motion on compact media, media control, and theme toggle buttons for a calmer, steadier interface.
+
 ## [2.0.0] - 2026-11-29
 
 ### NEXORA 2.0 — Complete Adaptive Desktop Control Environment
