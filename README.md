@@ -135,7 +135,7 @@ NEXORA runs locally on your PC, collects **no usage telemetry**, and never uploa
       <sub>Creator &amp; Maintainer</sub>
     </td>
     <td align="center" width="200">
-      <a href="https://gemini.google.com">
+      <a href="https://github.com/apps/gemini-code-assist">
         <img src="https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg" width="72" height="72" alt="Gemini"><br>
         <b>Gemini</b>
       </a><br>
