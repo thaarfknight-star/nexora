@@ -42,6 +42,27 @@
 - **Aurora**: درخشش فیروزه‌ای و زمردی
 - **Minimal**: تم روشن و سبک برای استفاده روزانه
 
+## مشارکت‌کنندگان (Contributors)
+
+<table>
+  <tr>
+    <td align="center" width="200">
+      <a href="https://github.com/thaarfknight-star">
+        <img src="https://github.com/thaarfknight-star.png?size=96" width="72" height="72" alt="thaarfknight-star"><br>
+        <b>thaarfknight-star</b>
+      </a><br>
+      <sub>سازنده و نگه‌دارنده پروژه</sub>
+    </td>
+    <td align="center" width="200">
+      <a href="https://gemini.google.com">
+        <img src="https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg" width="72" height="72" alt="Gemini"><br>
+        <b>Gemini</b>
+      </a><br>
+      <sub>همکار توسعه هوش مصنوعی</sub>
+    </td>
+  </tr>
+</table>
+
 ## حریم خصوصی و مجوز
 
 نکسورا کاملاً روی سیستم خودتان اجرا می‌شود و هیچ داده کاربری یا تله‌متری ارسال نمی‌کند. این پروژه با مجوز دوگانه **MIT** و **Apache-2.0** منتشر شده است.
