@@ -6,6 +6,18 @@ import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference,
 import type { WidgetInstance } from "./types/nexora2";
 import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout } from "./widgets/registry";
 import { NexoraWorkspace } from "./components/workspace/NexoraWorkspace";
+import type { NexoraProfile, StudioSection } from "./types/nexora2";
+import { loadActiveProfileId, loadProfiles, saveActiveProfileId } from "./studio/profilesStore";
+import {
+  STUDIO_NAV_ITEMS,
+  StudioAboutPanel,
+  StudioBehaviorPanel,
+  StudioDashboardPanel,
+  StudioExtensionsPanel,
+  StudioLayoutEditorPanel,
+  StudioProfilesPanel,
+  StudioWidgetLibraryPanel,
+} from "./studio/NexoraStudioPanels";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -3194,34 +3206,40 @@ function SettingsView() {
   // 7-section sidebar (design artifact); the title bar above it is
   // the window's drag region + close button (frameless frame from
   // EAgent5).
-  type SettingsSection =
-    | "language"
-    | "islandStyle"
-    | "clock"
-    | "performance"
-    | "liveTranslate"
-    | "updates";
-  const [section, setSection] = useState<SettingsSection>(() => {
+  const [section, setSection] = useState<StudioSection>(() => {
     try {
       const target = window.localStorage.getItem("nexora-settings-nav");
-      if (target === "updates" || target === "liveTranslate" || target === "islandStyle") {
+      if (target) {
         window.localStorage.removeItem("nexora-settings-nav");
-        return target;
+        if (target === "updates") return "updates";
+        if (target === "liveTranslate") return "integrations";
+        if (target === "islandStyle") return "appearance";
       }
     } catch {
       // ignore
     }
-    return "language";
+    return "dashboard";
   });
+  const [studioWidgets, setStudioWidgets] = useState<WidgetInstance[]>(() =>
+    loadWidgetLayout(),
+  );
+  const [studioProfiles, setStudioProfiles] = useState<NexoraProfile[]>(() =>
+    loadProfiles(),
+  );
+  const [activeProfileId, setActiveProfileId] = useState<string>(() =>
+    loadActiveProfileId(),
+  );
 
   useEffect(() => {
     const consumeNav = () => {
       try {
         const target = window.localStorage.getItem("nexora-settings-nav");
         if (target === "updates" || target === "liveTranslate" || target === "islandStyle") {
+          setSection(target === "liveTranslate" ? "integrations" : target === "islandStyle" ? "appearance" : "updates");
           window.localStorage.removeItem("nexora-settings-nav");
-          setSection(target);
+          return;
         }
+
       } catch {
         // ignore
       }
@@ -3664,14 +3682,12 @@ function SettingsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const sections: { id: SettingsSection; label: string }[] = [
-    { id: "language", label: t(language, "sectionLanguage") },
-    { id: "islandStyle", label: t(language, "sectionIslandStyle") },
-    { id: "clock", label: t(language, "sectionClock") },
-    { id: "performance", label: t(language, "sectionPerformance") },
-    { id: "liveTranslate", label: t(language, "sectionEngines") },
-    { id: "updates", label: t(language, "sectionUpdates") },
-  ];
+  const sections: { id: StudioSection; label: string }[] = STUDIO_NAV_ITEMS.map(
+    (item) => ({
+      id: item.id,
+      label: item.label[language],
+    }),
+  );
 
   return (
     <main className="settings-shell">
@@ -3733,7 +3749,75 @@ function SettingsView() {
         </div>
       </aside>
       <div className="settings-content">
-      {section === "language" && (
+      {section === "dashboard" && (
+        <StudioDashboardPanel
+          language={language}
+          activeProfile={studioProfiles.find((p) => p.id === activeProfileId)}
+          themeName={themeById(theme).name}
+          islandMode={settings?.island_mode_preference ?? "auto"}
+          activeWidgetCount={studioWidgets.filter((w) => w.enabled).length}
+          appVersion="2.0.0-beta"
+          onNavigate={setSection}
+        />
+      )}
+      {section === "layout" && (
+        <StudioLayoutEditorPanel
+          language={language}
+          widgets={studioWidgets}
+          onChangeWidgets={setStudioWidgets}
+        />
+      )}
+      {section === "widgets" && (
+        <StudioWidgetLibraryPanel
+          language={language}
+          widgets={studioWidgets}
+          onChangeWidgets={setStudioWidgets}
+        />
+      )}
+      {section === "behavior" && (
+        <StudioBehaviorPanel
+          language={language}
+          islandModePref={settings?.island_mode_preference ?? "auto"}
+          fullscreenBehavior={settings?.fullscreen_behavior ?? "focus"}
+          focusSuppressNotif={settings?.focus_suppress_notifications ?? true}
+          onChangeModePref={(m) => {
+            if (settings) saveSettings({ ...settings, island_mode_preference: m });
+          }}
+          onChangeFullscreen={(b) => {
+            if (settings) saveSettings({ ...settings, fullscreen_behavior: b });
+          }}
+          onToggleFocusSuppress={(v) => {
+            if (settings) saveSettings({ ...settings, focus_suppress_notifications: v });
+          }}
+        />
+      )}
+      {section === "profiles" && (
+        <StudioProfilesPanel
+          language={language}
+          profiles={studioProfiles}
+          activeProfileId={activeProfileId}
+          onChangeProfiles={setStudioProfiles}
+          onSelectProfile={(profile) => {
+            setActiveProfileId(profile.id);
+            saveActiveProfileId(profile.id);
+            if (profile.expandedWidgets?.length) {
+              setStudioWidgets(profile.expandedWidgets);
+            }
+            if (settings) {
+              const pref =
+                profile.islandMode === "expanded" || profile.islandMode === "notification"
+                  ? "auto"
+                  : profile.islandMode;
+              saveSettings({ ...settings, island_mode_preference: pref });
+            }
+          }}
+        />
+      )}
+      {section === "extensions" && <StudioExtensionsPanel language={language} />}
+      {section === "about" && (
+        <StudioAboutPanel language={language} appVersion="2.0.0-beta" />
+      )}
+      {section === "appearance" && (
         <>
       <h2 className="settings-section-title">
         {t(language, "sectionLanguage")}
@@ -3761,7 +3845,7 @@ function SettingsView() {
       </div>
         </>
       )}
-      {section === "islandStyle" && (
+      {section === "appearance" && (
         <>
 
       <h2 className="settings-section-title">
@@ -4091,7 +4175,7 @@ function SettingsView() {
       ))}
         </>
       )}
-      {section === "clock" && (
+      {section === "appearance" && (
         <>
       <h2 className="settings-section-title">{t(language, "sectionClock")}</h2>
       <p className="settings-section-desc">{t(language, "clockDesc")}</p>
@@ -4235,7 +4319,7 @@ function SettingsView() {
       </div>
         </>
       )}
-      {section === "liveTranslate" && (
+      {section === "integrations" && (
         <>
       <h2 className="settings-section-title">
         {t(language, "sectionEngines")}
