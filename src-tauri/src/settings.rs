@@ -577,6 +577,7 @@ mod tests {
             fullscreen_behavior: "hide".into(),
             language: "fa".into(),
             island_hotkey: "Ctrl+Alt+N".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir), settings);
@@ -637,6 +638,7 @@ mod tests {
                 fullscreen_behavior: "focus".into(),
                 language: "en".into(),
                 island_hotkey: "Alt+Space".into(),
+                ..NexoraSettings::default()
             }
         );
         let _ = fs::remove_dir_all(&dir);
@@ -691,6 +693,7 @@ mod tests {
             fullscreen_behavior: "focus".into(),
             language: "en".into(),
             island_hotkey: "Alt+Space".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).theme, "neon-glass");
@@ -737,6 +740,7 @@ mod tests {
             focus_suppress_notifications: true,
             fullscreen_behavior: "focus".into(),
             island_hotkey: "not-a-key".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).island_hotkey, "Alt+Space");
@@ -783,6 +787,7 @@ mod tests {
             fullscreen_behavior: "focus".into(),
             language: "de".into(),
             island_hotkey: "Alt+Space".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).language, "en");
