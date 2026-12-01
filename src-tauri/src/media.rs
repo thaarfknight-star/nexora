@@ -61,6 +61,13 @@ pub struct MediaInfo {
     pub source_icon: String,
     pub playback_status: String,
     pub cover_art: String,
+    pub duration_ms: u64,
+    pub position_ms: u64,
+    pub last_updated_unix_ms: u64,
+    pub playback_rate: f64,
+    pub can_seek: bool,
+    pub is_spotify: bool,
+    pub player_name: String,
 }
 
 impl Default for MediaInfo {
@@ -74,8 +81,51 @@ impl Default for MediaInfo {
             source_icon: String::new(),
             playback_status: "none".into(),
             cover_art: String::new(),
+            duration_ms: 0,
+            position_ms: 0,
+            last_updated_unix_ms: 0,
+            playback_rate: 1.0,
+            can_seek: false,
+            is_spotify: false,
+            player_name: String::new(),
         }
     }
+}
+
+/// Derive a clean human-readable player name and Spotify flag from a Windows AUMID.
+pub fn detect_player(source_app: &str) -> (bool, String) {
+    let low = source_app.to_ascii_lowercase();
+    if low.contains("spotify") {
+        return (true, "Spotify".to_string());
+    }
+    if low.contains("chrome") {
+        return (false, "Chrome".to_string());
+    }
+    if low.contains("msedge") || low.contains("edge") {
+        return (false, "Edge".to_string());
+    }
+    if low.contains("firefox") {
+        return (false, "Firefox".to_string());
+    }
+    if low.contains("vlc") {
+        return (false, "VLC".to_string());
+    }
+    if low.contains("music.ui") || low.contains("zunemusic") || low.contains("mediaplayer") {
+        return (false, "Media Player".to_string());
+    }
+    if low.contains("applemusic") || low.contains("itunes") {
+        return (false, "Apple Music".to_string());
+    }
+    let clean = source_app
+        .split('!')
+        .next()
+        .unwrap_or(source_app)
+        .split('.')
+        .next_back()
+        .unwrap_or(source_app)
+        .trim_end_matches(".exe")
+        .trim();
+    (false, clean.to_string())
 }
 
 /// The current track, live from the GSMTC session. Falls back to the
@@ -113,6 +163,53 @@ pub async fn now_playing() -> MediaInfo {
     };
     let source_app = hstring_or(session.SourceAppUserModelId(), "");
     let source_icon = read_source_icon(&source_app).await;
+    let (is_spotify, player_name) = detect_player(&source_app);
+
+    let playback_info = session.GetPlaybackInfo().ok();
+    let playback_rate = playback_info
+        .as_ref()
+        .and_then(|info| info.PlaybackRate().ok())
+        .and_then(|r| r.GetDouble().ok())
+        .filter(|&r| r.is_finite() && r > 0.0)
+        .unwrap_or(1.0);
+    let can_seek = playback_info
+        .as_ref()
+        .and_then(|info| info.Controls().ok())
+        .and_then(|c| c.IsPlaybackPositionEnabled().ok())
+        .unwrap_or(false);
+
+    let now_unix_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+
+    let (duration_ms, position_ms, last_updated_unix_ms) = match session.GetTimelineProperties() {
+        Ok(tl) => {
+            let start_100ns = tl.StartTime().map(|t| t.Duration).unwrap_or(0);
+            let end_100ns = tl.EndTime().map(|t| t.Duration).unwrap_or(0);
+            let pos_100ns = tl.Position().map(|t| t.Duration).unwrap_or(0);
+            let dur = ((end_100ns - start_100ns).max(0) / 10_000) as u64;
+            let pos = ((pos_100ns - start_100ns).max(0) / 10_000) as u64;
+            // WinRT DateTime.UniversalTime is 100ns ticks since 1601-01-01;
+            // Unix epoch is 116_444_736_000_000_000 ticks after 1601-01-01.
+            let updated_ms = tl
+                .LastUpdatedTime()
+                .ok()
+                .map(|dt| dt.UniversalTime)
+                .and_then(|ticks| {
+                    const EPOCH_DIFF: i64 = 116_444_736_000_000_000;
+                    if ticks > EPOCH_DIFF {
+                        Some(((ticks - EPOCH_DIFF) / 10_000) as u64)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(now_unix_ms);
+            (dur, pos, updated_ms)
+        }
+        Err(_) => (0, 0, now_unix_ms),
+    };
+
     MediaInfo {
         playing: is_playing(status),
         title,
@@ -122,6 +219,13 @@ pub async fn now_playing() -> MediaInfo {
         source_app,
         source_icon,
         playback_status: status_label(status).to_string(),
+        duration_ms,
+        position_ms,
+        last_updated_unix_ms,
+        playback_rate,
+        can_seek,
+        is_spotify,
+        player_name,
     }
 }
 
@@ -194,6 +298,18 @@ pub async fn stop() -> bool {
 /// Stop playback. On non-Windows targets there is no session.
 #[cfg(not(target_os = "windows"))]
 pub async fn stop() -> bool {
+    false
+}
+/// Seek the active GSMTC session to `position_ms` (in milliseconds).
+#[cfg(target_os = "windows")]
+pub async fn seek(position_ms: u64) -> bool {
+    let ticks = (position_ms as i64).saturating_mul(10_000);
+    try_transport(|session| session.TryChangePlaybackPositionAsync(ticks)).await
+}
+
+/// Seek playback. On non-Windows targets there is no GSMTC session.
+#[cfg(not(target_os = "windows"))]
+pub async fn seek(_position_ms: u64) -> bool {
     false
 }
 

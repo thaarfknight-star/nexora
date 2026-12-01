@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.0] - 2026-12-01
+
+### Real-Time Audio Visualizer & Synced Lyrics Engines
+- **Real-Time Audio Visualizer Engine (`docs/VISUALIZER.md`)**: Added a shared Windows WASAPI loopback hub (`src-tauri/src/audio/capture.rs`, preferring process-exclusion loopback with endpoint fallback and automatic device-switch recovery), a zero-allocation 2048-pt `rustfft` DSP processor (`audio/dsp.rs`, 24/48/96 log bands, A-weighting, beat/BPM, waveform, stereo balance), and adaptive-FPS `Channel<Vec<f32>>` streaming (`audio/stream.rs`).
+- **6 Themed Visualizer Scenes + WebGL2 Aurora Shader**: Added Mirrored Bars, Radial Ring (around album art), Nexora Ribbon waveform, Bass Particles, WebGL2 GLSL 300 es Aurora Fluid shader (with dither & bloom), and Compact Mini Bars — with k-means album-art palette extraction, 3s silence fade-to-idle, and `< 3 Hz` photosensitivity flash limiting (`Reduce Flashing` ON by default).
+- **Synced Lyrics Engine (`docs/LYRICS.md`)**: Extended GSMTC (`media.rs`) with timeline position, duration, playback rate, Spotify/player detection, and `media_seek`. Added legal **LRCLIB** primary + optional **Musixmatch** (user API key in Credential Manager) lookup, title/artist normalization & candidate scoring, full LRC & Enhanced-LRC karaoke parser, 1000-track offline LRU cache + 24h negative cache, and per-track offset memory.
+- **Lyric Strip, Lyrics Tab, & Bilingual Studio Settings**: Added a non-click-stealing glass **Lyric Strip** below the compact bar, compact artist-line mode, expanded **Lyrics** tab (blurred cover art, centered active line, click-to-seek, RTL/Persian `Vazirmatn` support), one-time privacy consent, structured `tracing` file logging (`nexora-runtime.log`), and full English/Persian Settings in NEXORA Studio.
+
 ## [2.0.1] - 2026-11-29
 
 ### UI Polish

@@ -95,6 +95,33 @@ fn open_log_file(dir: &Path) -> Option<File> {
         .ok()
 }
 
+/// Structured runtime log file name written by `tracing` (audio, lyrics, errors).
+pub const RUNTIME_LOG_FILE: &str = "nexora-runtime.log";
+
+static TRACING_INIT: OnceLock<()> = OnceLock::new();
+
+/// Initialize a structured `tracing` file subscriber in the app data dir
+/// (falling back to `%TEMP%`). Idempotent and never panics.
+fn init_tracing_subscriber(dir: &Path) {
+    TRACING_INIT.get_or_init(|| {
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+        let log_path = dir.join(RUNTIME_LOG_FILE);
+        if let Ok(file) = OpenOptions::new().create(true).append(true).open(&log_path) {
+            let writer = Mutex::new(file);
+            let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+            let _ = tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .with_ansi(false)
+                .with_target(true)
+                .with_writer(writer)
+                .try_init();
+        }
+    });
+}
+
 /// Initialise the diagnostics log: open the log file in the app
 /// data directory and the same-named file in `%TEMP%`, and write
 /// one line saying where both live. Call once, first thing in the
@@ -133,6 +160,9 @@ pub fn init(app: &tauri::AppHandle) {
     if guard.files.is_empty() {
         eprintln!("Nexora: diagnostics log could not be opened anywhere");
     }
+    let trace_dir = app_data_dir.clone().unwrap_or_else(|| temp_dir.clone());
+    drop(guard);
+    init_tracing_subscriber(&trace_dir);
 }
 
 /// Make sure at least the `%TEMP%` file is open. Called from

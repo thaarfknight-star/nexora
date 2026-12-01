@@ -1,11 +1,13 @@
 use tauri::{AppHandle, Manager};
 
 pub mod adaptive;
+pub mod audio;
 pub mod diagnostics;
 pub mod dubbing;
 pub mod hotkey;
 pub mod ipc;
 pub mod island;
+pub mod lyrics;
 pub mod media;
 pub mod nexora_mt;
 pub mod notifications;
@@ -54,7 +56,8 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // leaves one evidence line (see stats.rs). Silent when the
     // directory cannot be resolved.
     if let Ok(dir) = app.handle().path().app_data_dir() {
-        stats::set_log_dir(dir);
+        stats::set_log_dir(dir.clone());
+        lyrics::init_cache_dir(&dir);
     }
     // Settings: load the persisted settings and apply the values
     // the backend owns (currently: always_on_top on the main
@@ -178,6 +181,19 @@ pub fn run() {
             ipc::media_next,
             ipc::media_previous,
             ipc::media_stop,
+            ipc::media_seek,
+            ipc::start_visualizer_stream,
+            ipc::update_visualizer_config,
+            ipc::set_visualizer_fps,
+            ipc::stop_visualizer_stream,
+            ipc::get_visualizer_status,
+            ipc::fetch_lyrics,
+            ipc::set_track_lyrics_offset,
+            ipc::get_lyrics_cache_stats,
+            ipc::clear_lyrics_cache,
+            ipc::set_musixmatch_api_key,
+            ipc::delete_musixmatch_api_key,
+            ipc::get_musixmatch_api_key_status,
             ipc::get_taskbar_status,
             ipc::set_taskbar_hidden,
             taskbar::notify_island_shown,
@@ -235,6 +251,7 @@ pub fn run() {
                     taskbar::restore();
                 }
                 watchdog::stop_watchdog();
+                audio::shutdown();
                 translator::shutdown_engine();
                 {
                     use tauri_plugin_global_shortcut::GlobalShortcutExt;

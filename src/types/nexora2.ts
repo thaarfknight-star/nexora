@@ -18,7 +18,9 @@ export type WorkspaceView =
   | "widgets"
   | "media"
   | "controls"
-  | "activity";
+  | "activity"
+  | "visualizer"
+  | "lyrics";
 
 export type StudioSection =
   | "dashboard"
@@ -31,6 +33,7 @@ export type StudioSection =
   | "performance"
   | "updates"
   | "extensions"
+  | "visualizer_lyrics"
   | "about";
 
 export type WidgetCategory =

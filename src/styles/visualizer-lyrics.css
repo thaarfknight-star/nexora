@@ -1,0 +1,367 @@
+/* ==========================================================================
+   NEXORA 2.0 — Visualizer & Synced Lyrics Styles
+   Includes Vazirmatn Persian + Latin font stack, non-click-stealing LyricStrip,
+   blurred-cover LyricsPanel, and Liquid Glass bloom polish.
+   ========================================================================== */
+
+.nx-lyric-strip-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+  pointer-events: none;
+}
+
+.nx-lyric-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 540px;
+  min-width: 240px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgba(14, 16, 24, 0.72);
+  border: 1px solid rgba(167, 139, 250, 0.26);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  pointer-events: none;
+  font-family: "Vazirmatn", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.nx-lyric-strip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.nx-lyric-current {
+  color: #f4f2ff;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  animation: nx-lyric-slide-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nx-lyric-next {
+  color: rgba(203, 213, 225, 0.56);
+  font-size: 0.78em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-karaoke-word {
+  color: rgba(244, 242, 255, 0.48);
+  transition: color 120ms ease;
+}
+
+.nx-karaoke-word.active {
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(167, 139, 250, 0.65);
+}
+
+.nx-lyric-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+  opacity: 0.22;
+  transition: opacity 160ms ease;
+}
+
+.nx-lyric-strip-actions:hover {
+  opacity: 1;
+}
+
+.nx-lyric-mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f2ff;
+  border-radius: 7px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.nx-lyric-offset-val {
+  font-size: 10.5px;
+  color: #a78bfa;
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  text-align: center;
+}
+
+@keyframes nx-lyric-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Expanded Lyrics Panel */
+.nx-lyrics-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 295px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(13, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: "Vazirmatn", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.nx-lyrics-backdrop {
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) saturate(1.25) brightness(0.32);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nx-lyrics-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nx-lyrics-track-meta {
+  min-width: 0;
+}
+
+.nx-lyrics-track-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4f2ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-lyrics-track-sub {
+  font-size: 11px;
+  color: rgba(203, 213, 225, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-lyrics-offset-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.nx-lyrics-scroll {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 18px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+
+.nx-lyrics-line {
+  background: transparent;
+  border: none;
+  text-align: center;
+  color: rgba(226, 232, 240, 0.45);
+  padding: 4px 8px;
+  border-radius: 8px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.nx-lyrics-line:disabled {
+  cursor: default;
+}
+
+.nx-lyrics-line.active {
+  color: #ffffff;
+  font-weight: 700;
+  transform: scale(1.03);
+  text-shadow: 0 0 16px rgba(167, 139, 250, 0.55);
+}
+
+.nx-lyrics-line.past {
+  color: rgba(226, 232, 240, 0.34);
+}
+
+.nx-lyrics-spacer {
+  height: 14px;
+}
+
+.nx-lyrics-plain-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.nx-lyrics-unsynced-pill {
+  align-self: center;
+  margin-top: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  background: rgba(113, 59, 255, 0.22);
+  color: #ddd6fe;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.nx-lyrics-plain {
+  white-space: pre-wrap;
+  text-align: center;
+  color: rgba(241, 245, 249, 0.86);
+  line-height: 1.75;
+}
+
+.nx-lyrics-empty-state {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 13px;
+}
+
+.nx-lyrics-consent-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: #f4f2ff;
+}
+
+.nx-lyrics-consent-desc {
+  max-width: 420px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgba(203, 213, 225, 0.82);
+}
+
+/* Expanded Visualizer Tab */
+.nx-vis-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nx-vis-stage {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(9, 10, 15, 0.72);
+  border: 1px solid rgba(167, 139, 250, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 210px;
+}
+
+.nx-vis-cover-center {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 24px rgba(113, 59, 255, 0.55);
+  pointer-events: none;
+}
+
+.nx-vis-scene-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nx-vis-scene-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.nx-vis-pill {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 232, 240, 0.82);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nx-vis-pill.active {
+  background: rgba(113, 59, 255, 0.34);
+  border-color: rgba(167, 139, 250, 0.75);
+  color: #ffffff;
+}
+
+/* Settings Scene Thumbnail Grid */
+.nx-vis-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.nx-vis-thumb-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(13, 15, 22, 0.65);
+  color: #e2e8f0;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nx-vis-thumb-card.active {
+  border-color: #a78bfa;
+  background: rgba(113, 59, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-lyric-current {
+    animation: none !important;
+  }
+}

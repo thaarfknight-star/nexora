@@ -48,6 +48,7 @@ export const STUDIO_NAV_ITEMS: readonly {
   { id: "profiles", label: { en: "Profiles", fa: "پروفایل‌ها" } },
   { id: "performance", label: { en: "Performance", fa: "عملکرد" } },
   { id: "updates", label: { en: "Updates", fa: "به‌روزرسانی" } },
+  { id: "visualizer_lyrics", label: { en: "Visualizer & Lyrics", fa: "ویژوالایزر و لیریکس" } },
   { id: "extensions", label: { en: "Extensions", fa: "افزونه‌ها" } },
   { id: "about", label: { en: "About", fa: "درباره NEXORA" } },
 ];

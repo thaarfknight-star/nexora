@@ -79,6 +79,40 @@ fn default_translate_target_lang() -> String {
     "fa".into()
 }
 
+fn default_visualizer_scene() -> String {
+    "bars".into()
+}
+fn default_visualizer_sensitivity_pct() -> u16 {
+    100
+}
+fn default_visualizer_smoothing_pct() -> u8 {
+    72
+}
+fn default_visualizer_bar_count() -> u8 {
+    48
+}
+fn default_visualizer_fps_cap() -> u8 {
+    60
+}
+fn default_visualizer_color_source() -> String {
+    "album".into()
+}
+fn default_visualizer_custom_color() -> String {
+    "#713BFF".into()
+}
+fn default_lyrics_sources() -> Vec<String> {
+    vec!["lrclib".into()]
+}
+fn default_lyrics_font_size() -> u8 {
+    15
+}
+fn default_lyrics_show_mode() -> String {
+    "strip".into()
+}
+fn default_lyrics_duration_tolerance_ms() -> u16 {
+    2000
+}
+
 fn default_whisper_model() -> String {
     "ggml-tiny.bin".into()
 }
@@ -203,6 +237,52 @@ pub struct NexoraSettings {
     /// Fullscreen application behavior: `"focus"` (minimal metrics), `"hide"`, or `"keep"`.
     #[serde(default = "default_fullscreen_behavior")]
     pub fullscreen_behavior: String,
+    // --- Visualizer settings ---
+    #[serde(default = "default_true")]
+    pub visualizer_enabled: bool,
+    #[serde(default = "default_visualizer_scene")]
+    pub visualizer_scene: String,
+    #[serde(default = "default_visualizer_sensitivity_pct")]
+    pub visualizer_sensitivity_pct: u16,
+    #[serde(default = "default_visualizer_smoothing_pct")]
+    pub visualizer_smoothing_pct: u8,
+    #[serde(default = "default_visualizer_bar_count")]
+    pub visualizer_bar_count: u8,
+    #[serde(default = "default_true")]
+    pub visualizer_mirror: bool,
+    #[serde(default = "default_visualizer_fps_cap")]
+    pub visualizer_fps_cap: u8,
+    #[serde(default = "default_visualizer_color_source")]
+    pub visualizer_color_source: String,
+    #[serde(default = "default_visualizer_custom_color")]
+    pub visualizer_custom_color: String,
+    #[serde(default = "default_true")]
+    pub visualizer_reduce_flashing: bool,
+    #[serde(default = "default_true")]
+    pub visualizer_show_in_compact: bool,
+    #[serde(default)]
+    pub visualizer_peek_pulse: bool,
+    #[serde(default = "default_true")]
+    pub visualizer_a_weighting: bool,
+    // --- Lyrics settings ---
+    #[serde(default = "default_true")]
+    pub lyrics_enabled: bool,
+    #[serde(default)]
+    pub lyrics_consent: bool,
+    #[serde(default = "default_lyrics_sources")]
+    pub lyrics_sources: Vec<String>,
+    #[serde(default)]
+    pub lyrics_offset_ms: i32,
+    #[serde(default = "default_lyrics_font_size")]
+    pub lyrics_font_size: u8,
+    #[serde(default = "default_lyrics_show_mode")]
+    pub lyrics_show_mode: String,
+    #[serde(default)]
+    pub lyrics_only_spotify: bool,
+    #[serde(default)]
+    pub lyrics_translate_enabled: bool,
+    #[serde(default = "default_lyrics_duration_tolerance_ms")]
+    pub lyrics_duration_tolerance_ms: u16,
 }
 
 impl Default for NexoraSettings {
@@ -249,6 +329,28 @@ pub fn defaults() -> NexoraSettings {
         island_mode_preference: default_island_mode_preference(),
         focus_suppress_notifications: true,
         fullscreen_behavior: default_fullscreen_behavior(),
+        visualizer_enabled: true,
+        visualizer_scene: default_visualizer_scene(),
+        visualizer_sensitivity_pct: default_visualizer_sensitivity_pct(),
+        visualizer_smoothing_pct: default_visualizer_smoothing_pct(),
+        visualizer_bar_count: default_visualizer_bar_count(),
+        visualizer_mirror: true,
+        visualizer_fps_cap: default_visualizer_fps_cap(),
+        visualizer_color_source: default_visualizer_color_source(),
+        visualizer_custom_color: default_visualizer_custom_color(),
+        visualizer_reduce_flashing: true,
+        visualizer_show_in_compact: true,
+        visualizer_peek_pulse: false,
+        visualizer_a_weighting: true,
+        lyrics_enabled: true,
+        lyrics_consent: false,
+        lyrics_sources: default_lyrics_sources(),
+        lyrics_offset_ms: 0,
+        lyrics_font_size: default_lyrics_font_size(),
+        lyrics_show_mode: default_lyrics_show_mode(),
+        lyrics_only_spotify: false,
+        lyrics_translate_enabled: false,
+        lyrics_duration_tolerance_ms: default_lyrics_duration_tolerance_ms(),
     }
 }
 
@@ -475,6 +577,7 @@ mod tests {
             fullscreen_behavior: "hide".into(),
             language: "fa".into(),
             island_hotkey: "Ctrl+Alt+N".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir), settings);
@@ -535,6 +638,7 @@ mod tests {
                 fullscreen_behavior: "focus".into(),
                 language: "en".into(),
                 island_hotkey: "Alt+Space".into(),
+                ..NexoraSettings::default()
             }
         );
         let _ = fs::remove_dir_all(&dir);
@@ -589,6 +693,7 @@ mod tests {
             fullscreen_behavior: "focus".into(),
             language: "en".into(),
             island_hotkey: "Alt+Space".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).theme, "neon-glass");
@@ -635,6 +740,7 @@ mod tests {
             focus_suppress_notifications: true,
             fullscreen_behavior: "focus".into(),
             island_hotkey: "not-a-key".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).island_hotkey, "Alt+Space");
@@ -681,6 +787,7 @@ mod tests {
             fullscreen_behavior: "focus".into(),
             language: "de".into(),
             island_hotkey: "Alt+Space".into(),
+            ..NexoraSettings::default()
         };
         save_to_dir(&dir, &settings).expect("save must succeed");
         assert_eq!(load_from_dir(&dir).language, "en");
