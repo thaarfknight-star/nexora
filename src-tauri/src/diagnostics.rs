@@ -126,7 +126,6 @@ fn init_tracing_subscriber(dir: &Path) {
 /// data directory and the same-named file in `%TEMP%`, and write
 /// one line saying where both live. Call once, first thing in the
 /// `setup` hook. Never fails the caller.
-
 pub fn init(app: &tauri::AppHandle) {
     let app_data_dir = app.path().app_data_dir().ok();
     let temp_dir = std::env::temp_dir();
