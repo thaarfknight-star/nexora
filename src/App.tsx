@@ -6,6 +6,12 @@ import { type ForegroundContext, ISLAND_MODE_OPTIONS, type IslandModePreference,
 import type { WidgetInstance } from "./types/nexora2";
 import { loadWidgetLayout, reorderWidgets, resetWidgetLayout, saveWidgetLayout } from "./widgets/registry";
 import { NexoraWorkspace } from "./components/workspace/NexoraWorkspace";
+import { LyricStrip } from "./lyrics/LyricStrip";
+import { LyricsPanel } from "./lyrics/LyricsPanel";
+import { useLyricsEngine } from "./lyrics/useLyricsEngine";
+import { VisualizerCanvas } from "./visualizer/VisualizerCanvas";
+import { SCENE_META, type VisualizerColorSource, type VisualizerSceneId } from "./visualizer/types";
+import { VisualizerLyricsSettings } from "./studio/VisualizerLyricsSettings";
 import type { AdaptiveRule, NexoraProfile, StudioSection } from "./types/nexora2";
 import { ADAPTIVE_RULES_STORAGE_KEY, loadAdaptiveRules } from "./adaptive/rulesEngine";
 import { applyProfileLayout, loadActiveProfileId, loadProfiles, saveActiveProfileId } from "./studio/profilesStore";
@@ -113,6 +119,28 @@ interface NexoraSettings {
   island_mode_preference?: IslandModePreference;
   focus_suppress_notifications?: boolean;
   fullscreen_behavior?: "focus" | "hide" | "keep";
+  visualizer_enabled?: boolean;
+  visualizer_scene?: string;
+  visualizer_sensitivity_pct?: number;
+  visualizer_smoothing_pct?: number;
+  visualizer_bar_count?: number;
+  visualizer_mirror?: boolean;
+  visualizer_fps_cap?: number;
+  visualizer_color_source?: string;
+  visualizer_custom_color?: string;
+  visualizer_reduce_flashing?: boolean;
+  visualizer_show_in_compact?: boolean;
+  visualizer_peek_pulse?: boolean;
+  visualizer_a_weighting?: boolean;
+  lyrics_enabled?: boolean;
+  lyrics_consent?: boolean;
+  lyrics_sources?: string[];
+  lyrics_offset_ms?: number;
+  lyrics_font_size?: number;
+  lyrics_show_mode?: string;
+  lyrics_only_spotify?: boolean;
+  lyrics_translate_enabled?: boolean;
+  lyrics_duration_tolerance_ms?: number;
 }
 
 interface SystemStats {
@@ -140,6 +168,13 @@ interface MediaInfo {
   cover_art?: string;
   /** Source-app icon (base64 PNG) when the media backend provides it. */
   source_icon?: string;
+  duration_ms?: number;
+  position_ms?: number;
+  last_updated_unix_ms?: number;
+  playback_rate?: number;
+  can_seek?: boolean;
+  is_spotify?: boolean;
+  player_name?: string;
 }
 
 /** One open window for the compact bar's taskbar zone. Icons are
@@ -928,6 +963,76 @@ function IslandApp() {
   const [adaptiveRules, setAdaptiveRules] = useState<AdaptiveRule[]>(() =>
     loadAdaptiveRules(),
   );
+  const visEnabled = settings?.visualizer_enabled ?? true;
+  const visScene = (settings?.visualizer_scene ?? "bars") as VisualizerSceneId;
+  const visMirror = settings?.visualizer_mirror ?? true;
+  const visFpsCap = settings?.visualizer_fps_cap ?? 60;
+  const visColorSource = (settings?.visualizer_color_source ?? "album") as VisualizerColorSource;
+  const visCustomColor = settings?.visualizer_custom_color ?? "#713BFF";
+  const visReduceFlashing = settings?.visualizer_reduce_flashing ?? true;
+  const visShowInCompact = settings?.visualizer_show_in_compact ?? true;
+  const visDspConfig = useMemo(
+    () => ({
+      band_count: settings?.visualizer_bar_count ?? 48,
+      a_weighting: settings?.visualizer_a_weighting ?? true,
+      sensitivity: (settings?.visualizer_sensitivity_pct ?? 100) / 100,
+      smoothing: (settings?.visualizer_smoothing_pct ?? 72) / 100,
+      sample_rate: 48_000,
+    }),
+    [
+      settings?.visualizer_bar_count,
+      settings?.visualizer_a_weighting,
+      settings?.visualizer_sensitivity_pct,
+      settings?.visualizer_smoothing_pct,
+    ],
+  );
+  const lyricsCfg = useMemo(
+    () => ({
+      enabled: settings?.lyrics_enabled ?? true,
+      consent: settings?.lyrics_consent ?? false,
+      sources: settings?.lyrics_sources ?? ["lrclib"],
+      globalOffsetMs: settings?.lyrics_offset_ms ?? 0,
+      onlySpotify: settings?.lyrics_only_spotify ?? false,
+      durationToleranceMs: settings?.lyrics_duration_tolerance_ms ?? 2000,
+    }),
+    [
+      settings?.lyrics_enabled,
+      settings?.lyrics_consent,
+      settings?.lyrics_sources,
+      settings?.lyrics_offset_ms,
+      settings?.lyrics_only_spotify,
+      settings?.lyrics_duration_tolerance_ms,
+    ],
+  );
+  const lyricsEngine = useLyricsEngine(
+    media
+      ? {
+          playing: media.playing,
+          title: media.title,
+          artist: media.artist,
+          album: media.album,
+          cover_art: media.cover_art ?? "",
+          duration_ms: media.duration_ms,
+          position_ms: media.position_ms,
+          last_updated_unix_ms: media.last_updated_unix_ms,
+          playback_rate: media.playback_rate,
+          can_seek: media.can_seek,
+          is_spotify: media.is_spotify,
+          player_name: media.player_name,
+        }
+      : null,
+    lyricsCfg,
+    visible !== "hidden",
+  );
+  const isFullscreenFg = Boolean(foregroundCtx?.is_fullscreen);
+  const patchIslandSettings = (patch: Partial<NexoraSettings>) => {
+    if (!settings) return;
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    invoke<NexoraSettings>("set_settings", { settings: next })
+      .then(setSettings)
+      .catch(() => {});
+  };
 
   useEffect(() => {
     const onStorage = (ev: StorageEvent) => {
@@ -2032,10 +2137,30 @@ function IslandApp() {
                 )}
                 <div className="nx-media-text">
                   <div className="nx-media-title">{media.title || "Now Playing"}</div>
-                  <div className="nx-media-artist">
-                    {media.artist || media.source_app || "Media"}
+                  <div className="nx-media-artist" dir="auto">
+                    {lyricsCfg.enabled &&
+                    (settings?.lyrics_show_mode ?? "strip") === "compact" &&
+                    lyricsEngine.result.status === "synced" &&
+                    lyricsEngine.currentLine?.text
+                      ? lyricsEngine.currentLine.text
+                      : media.artist || media.player_name || media.source_app || "Media"}
                   </div>
                 </div>
+                {visEnabled && visShowInCompact && media.playing && !isFullscreenFg && (
+                  <VisualizerCanvas
+                    scene="mini"
+                    width={26}
+                    height={16}
+                    active={visible === "compact" && media.playing && !isFullscreenFg}
+                    targetFps={Math.min(30, visFpsCap)}
+                    mirror={false}
+                    reduceFlashing={visReduceFlashing}
+                    colorSource={visColorSource}
+                    customColor={visCustomColor}
+                    coverArt={media.cover_art}
+                    dspConfig={visDspConfig}
+                  />
+                )}
               </div>
               <div className="nx-media-controls">
                 <LiquidGlass
@@ -2710,12 +2835,106 @@ function IslandApp() {
               onOpenStudio={openSettings}
               onCycleTheme={cycleQuickTheme}
               themeName={currentTheme.name}
+              visualizerSlot={
+                <div className="nx-vis-panel">
+                  <div className="nx-vis-stage">
+                    <VisualizerCanvas
+                      scene={visScene}
+                      width={510}
+                      height={210}
+                      active={visEnabled && visible === "expanded" && !isFullscreenFg}
+                      targetFps={visFpsCap}
+                      mirror={visMirror}
+                      reduceFlashing={visReduceFlashing}
+                      colorSource={visColorSource}
+                      customColor={visCustomColor}
+                      coverArt={media?.cover_art}
+                      dspConfig={visDspConfig}
+                    />
+                    {visScene === "radial" && media?.cover_art && (
+                      <img className="nx-vis-cover-center" src={media.cover_art} alt="" />
+                    )}
+                  </div>
+                  <div className="nx-vis-scene-bar">
+                    <div className="nx-vis-scene-pills">
+                      {SCENE_META.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`nx-vis-pill ${visScene === s.id ? "active" : ""}`}
+                          onClick={() => patchIslandSettings({ visualizer_scene: s.id })}
+                        >
+                          {language === "fa" ? s.label.fa : s.label.en}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className={`nx-vis-pill ${visMirror ? "active" : ""}`}
+                      onClick={() => patchIslandSettings({ visualizer_mirror: !visMirror })}
+                    >
+                      {language === "fa" ? "آینه‌ای" : "Mirror"}
+                    </button>
+                  </div>
+                </div>
+              }
+              lyricsSlot={
+                <LyricsPanel
+                  language={language}
+                  media={
+                    media
+                      ? {
+                          playing: media.playing,
+                          title: media.title,
+                          artist: media.artist,
+                          album: media.album,
+                          cover_art: media.cover_art ?? "",
+                          duration_ms: media.duration_ms,
+                          position_ms: media.position_ms,
+                          last_updated_unix_ms: media.last_updated_unix_ms,
+                          playback_rate: media.playback_rate,
+                          can_seek: media.can_seek,
+                          is_spotify: media.is_spotify,
+                          player_name: media.player_name,
+                        }
+                      : null
+                  }
+                  lyrics={lyricsEngine.result}
+                  activeIndex={lyricsEngine.activeIndex}
+                  positionMs={lyricsEngine.positionMs}
+                  fontSizePx={settings?.lyrics_font_size ?? 15}
+                  trackOffsetMs={lyricsEngine.trackOffsetMs}
+                  consentGiven={lyricsCfg.consent}
+                  onGrantConsent={() => patchIslandSettings({ lyrics_consent: true })}
+                  onAdjustOffset={lyricsEngine.adjustTrackOffset}
+                  onSeekToMs={lyricsEngine.seekToMs}
+                />
+              }
             />
               </>
             )}
           </>
         )}
         </LiquidGlass>
+        {visible === "compact" &&
+          lyricsCfg.enabled &&
+          (settings?.lyrics_show_mode ?? "strip") === "strip" &&
+          !lyricsEngine.hiddenForSong && (
+            <LyricStrip
+              visible={Boolean(media?.playing)}
+              status={lyricsEngine.result.status}
+              currentLine={lyricsEngine.currentLine}
+              nextLine={lyricsEngine.nextLine}
+              positionMs={lyricsEngine.positionMs}
+              lineProgress={lyricsEngine.lineProgress}
+              hasWordTiming={lyricsEngine.result.has_word_timing}
+              fontSizePx={settings?.lyrics_font_size ?? 14}
+              trackOffsetMs={lyricsEngine.trackOffsetMs}
+              language={language}
+              onAdjustOffset={lyricsEngine.adjustTrackOffset}
+              onHideForSong={lyricsEngine.hideForCurrentSong}
+            />
+          )}
       </div>
     </main>
   );
@@ -3805,7 +4024,7 @@ function SettingsView() {
           themeName={themeById(theme).name}
           islandMode={settings?.island_mode_preference ?? "auto"}
           activeWidgetCount={studioWidgets.filter((w) => w.enabled).length}
-          appVersion="2.0.0"
+          appVersion="2.1.0"
           onNavigate={setSection}
         />
       )}
@@ -3862,6 +4081,36 @@ function SettingsView() {
               saveSettings({ ...settings, island_mode_preference: pref });
             }
           }}
+        />
+      )}
+      {section === "visualizer_lyrics" && settings && (
+        <VisualizerLyricsSettings
+          language={language}
+          values={{
+            visualizer_enabled: settings.visualizer_enabled ?? true,
+            visualizer_scene: settings.visualizer_scene ?? "bars",
+            visualizer_sensitivity_pct: settings.visualizer_sensitivity_pct ?? 100,
+            visualizer_smoothing_pct: settings.visualizer_smoothing_pct ?? 72,
+            visualizer_bar_count: settings.visualizer_bar_count ?? 48,
+            visualizer_mirror: settings.visualizer_mirror ?? true,
+            visualizer_fps_cap: settings.visualizer_fps_cap ?? 60,
+            visualizer_color_source: settings.visualizer_color_source ?? "album",
+            visualizer_custom_color: settings.visualizer_custom_color ?? "#713BFF",
+            visualizer_reduce_flashing: settings.visualizer_reduce_flashing ?? true,
+            visualizer_show_in_compact: settings.visualizer_show_in_compact ?? true,
+            visualizer_peek_pulse: settings.visualizer_peek_pulse ?? false,
+            visualizer_a_weighting: settings.visualizer_a_weighting ?? true,
+            lyrics_enabled: settings.lyrics_enabled ?? true,
+            lyrics_consent: settings.lyrics_consent ?? false,
+            lyrics_sources: settings.lyrics_sources ?? ["lrclib"],
+            lyrics_offset_ms: settings.lyrics_offset_ms ?? 0,
+            lyrics_font_size: settings.lyrics_font_size ?? 15,
+            lyrics_show_mode: settings.lyrics_show_mode ?? "strip",
+            lyrics_only_spotify: settings.lyrics_only_spotify ?? false,
+            lyrics_translate_enabled: settings.lyrics_translate_enabled ?? false,
+            lyrics_duration_tolerance_ms: settings.lyrics_duration_tolerance_ms ?? 2000,
+          }}
+          onPatch={(patch) => saveSettings({ ...settings, ...patch })}
         />
       )}
       {section === "extensions" && <StudioExtensionsPanel language={language} />}

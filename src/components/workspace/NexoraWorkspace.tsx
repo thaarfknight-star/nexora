@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import type { WidgetInstance, WorkspaceView } from "../../types/nexora2";
 import { NxBadge, NxButton, NxCard, NxMeter } from "../ui/NexoraUI";
 import { ModularWidgetGrid, type WidgetRuntimeData } from "../../widgets/WidgetRenderer";
@@ -42,6 +42,8 @@ export interface NexoraWorkspaceProps {
   onOpenStudio: () => void;
   onCycleTheme: () => void;
   themeName: string;
+  visualizerSlot?: ReactNode;
+  lyricsSlot?: ReactNode;
 }
 
 const WORKSPACE_NAV: readonly {
@@ -52,6 +54,8 @@ const WORKSPACE_NAV: readonly {
   { id: "widgets", label: { en: "Widgets", fa: "ویجت‌ها" } },
   { id: "media", label: { en: "Media", fa: "رسانه" } },
   { id: "controls", label: { en: "Controls", fa: "کنترل‌ها" } },
+  { id: "visualizer", label: { en: "Visualizer", fa: "ویژوالایزر" } },
+  { id: "lyrics", label: { en: "Lyrics", fa: "لیریکس" } },
   { id: "activity", label: { en: "Activity", fa: "فعالیت‌ها" } },
 ];
 
@@ -76,6 +80,8 @@ export const NexoraWorkspace = memo(function NexoraWorkspace({
   onOpenStudio,
   onCycleTheme,
   themeName,
+  visualizerSlot,
+  lyricsSlot,
 }: NexoraWorkspaceProps) {
   const [view, setView] = useState<WorkspaceView>(initialView);
   const fa = language === "fa";
@@ -421,6 +427,8 @@ export const NexoraWorkspace = memo(function NexoraWorkspace({
           </div>
         )}
 
+        {view === "visualizer" && visualizerSlot}
+        {view === "lyrics" && lyricsSlot}
         {view === "activity" && (
           <div className="nx-ws-stack">
             {foregroundCtx?.process_name && (
