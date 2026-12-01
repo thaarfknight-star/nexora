@@ -1,8 +1,8 @@
 use tauri::Emitter;
 
 use crate::{
-    adaptive, island, media, notifications, settings, stats, taskbar, taskbar_content, tray,
-    updater, wallpaper, watchdog,
+    adaptive, audio, island, lyrics, media, notifications, settings, stats, taskbar,
+    taskbar_content, tray, updater, wallpaper, watchdog,
 };
 
 /// Only `"main"` and `"settings"` windows may invoke privileged commands
@@ -243,6 +243,97 @@ pub async fn download_and_install_update(
         return Err("Unauthorized window".to_string());
     }
     updater::download_and_install(app).await
+}
+
+#[tauri::command]
+pub async fn media_seek(position_ms: u64) -> bool {
+    media::seek(position_ms).await
+}
+
+// --- Visualizer Engine IPC (typed binary Channel<Vec<f32>>) ---
+
+#[tauri::command]
+pub fn start_visualizer_stream(
+    channel: tauri::ipc::Channel<Vec<f32>>,
+    config: audio::dsp::DspConfig,
+    target_fps: u32,
+) {
+    audio::stream::start_stream(channel, config, target_fps);
+}
+
+#[tauri::command]
+pub fn update_visualizer_config(config: audio::dsp::DspConfig) {
+    audio::stream::update_config(config);
+}
+
+#[tauri::command]
+pub fn set_visualizer_fps(target_fps: u32) {
+    audio::stream::set_target_fps(target_fps);
+}
+
+#[tauri::command]
+pub fn stop_visualizer_stream() {
+    audio::stream::stop_stream();
+}
+
+#[tauri::command]
+pub fn get_visualizer_status() -> audio::stream::VisualizerRuntimeStatus {
+    audio::stream::status()
+}
+
+// --- Lyrics Engine IPC ---
+
+#[tauri::command]
+pub async fn fetch_lyrics(request: lyrics::LyricsFetchRequest) -> lyrics::LyricsResponse {
+    tauri::async_runtime::spawn_blocking(move || lyrics::fetch_for_track(request))
+        .await
+        .unwrap_or_else(|e| lyrics::LyricsResponse {
+            track_key: String::new(),
+            status: "error".to_string(),
+            source: "none".to_string(),
+            from_cache: false,
+            lines: vec![],
+            plain_lyrics: None,
+            has_word_timing: false,
+            track_offset_ms: 0,
+            error: Some(format!("lyrics task failed: {e}")),
+        })
+}
+
+#[tauri::command]
+pub fn set_track_lyrics_offset(track_key: String, offset_ms: i32) {
+    lyrics::cache::set_track_offset(track_key, offset_ms);
+}
+
+#[tauri::command]
+pub fn get_lyrics_cache_stats() -> lyrics::cache::LyricsCacheStats {
+    lyrics::cache::stats()
+}
+
+#[tauri::command]
+pub fn clear_lyrics_cache() {
+    lyrics::cache::clear();
+}
+
+#[tauri::command]
+pub fn set_musixmatch_api_key(window: tauri::Window, key: String) -> Result<(), String> {
+    if !is_privileged_window(window.label()) {
+        return Err("Unauthorized window".to_string());
+    }
+    lyrics::set_musixmatch_api_key(&key)
+}
+
+#[tauri::command]
+pub fn delete_musixmatch_api_key(window: tauri::Window) -> Result<(), String> {
+    if !is_privileged_window(window.label()) {
+        return Err("Unauthorized window".to_string());
+    }
+    lyrics::delete_musixmatch_api_key()
+}
+
+#[tauri::command]
+pub fn get_musixmatch_api_key_status() -> bool {
+    lyrics::has_musixmatch_api_key()
 }
 
 #[cfg(test)]
