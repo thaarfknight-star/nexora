@@ -17,6 +17,30 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.1.0",
+    date: "2026-12-01",
+    title: {
+      en: "NEXORA 2.1 — Real-Time Audio Visualizer & Synced Lyrics",
+      fa: "نکسورا ۲.۱ — ویژوالایزر صوتی زنده و موتور متن هماهنگ آهنگ",
+    },
+    features: {
+      en: [
+        "Real-time audio Visualizer engine with shared WASAPI process-exclusion loopback, rustfft DSP (24/48/96 log bands, beat/BPM), adaptive-FPS binary Channel streaming, and 6 scenes including a WebGL2 Aurora shader and album-art color extraction.",
+        "Synced Lyrics engine for Spotify and any GSMTC player powered by LRCLIB (plus optional Musixmatch with your own API key), full LRC/karaoke parser, 1000-track offline LRU cache, Lyric Strip below the compact bar, and click-to-seek Lyrics tab.",
+        "Bilingual (English & Persian) Visualizer & Lyrics Studio settings with live scene preview thumbnails, privacy consent toggle, and structured tracing logs.",
+      ],
+      fa: [
+        "موتور ویژوالایزر صوتی زنده با ضبط WASAPI loopback مشترک، پردازش FFT با rustfft و ۶ صحنه (شامل شیدر WebGL2 شفق، میله‌های آینه‌ای، حلقه شعاعی، روبان نکسورا، ذرات بیس و مینی‌بار فشرده) با استخراج رنگ از کاور آلبوم.",
+        "موتور متن هماهنگ آهنگ (Lyrics) برای اسپاتیفای و همه پخش‌کننده‌های ویندوز با منبع LRCLIB، پارسر کامل LRC/کارائوکه، کش آفلاین ۱۰۰۰ آهنگ، نوار لیریکس زیر بار فشرده و تب Lyrics با قابلیت کلیک برای seek.",
+        "بخش تنظیمات دوزبانه ویژوالایزر و لیریکس در NEXORA Studio همراه با پیش‌نمایش زنده صحنه‌ها، کنترل حریم خصوصی و لاگ ساختاریافته tracing.",
+      ],
+    },
+    fixes: {
+      en: [],
+      fa: [],
+    },
+  },
+  {
     version: "2.0.1",
     date: "2026-11-29",
     title: {
