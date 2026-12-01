@@ -95,11 +95,6 @@ fn open_log_file(dir: &Path) -> Option<File> {
         .ok()
 }
 
-/// Initialise the diagnostics log: open the log file in the app
-/// data directory and the same-named file in `%TEMP%`, and write
-/// one line saying where both live. Call once, first thing in the
-/// `setup` hook. Never fails the caller.
-
 /// Structured runtime log file name written by `tracing` (audio, lyrics, errors).
 pub const RUNTIME_LOG_FILE: &str = "nexora-runtime.log";
 
@@ -126,6 +121,11 @@ fn init_tracing_subscriber(dir: &Path) {
         }
     });
 }
+
+/// Initialise the diagnostics log: open the log file in the app
+/// data directory and the same-named file in `%TEMP%`, and write
+/// one line saying where both live. Call once, first thing in the
+/// `setup` hook. Never fails the caller.
 
 pub fn init(app: &tauri::AppHandle) {
     let app_data_dir = app.path().app_data_dir().ok();

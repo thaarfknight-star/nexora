@@ -332,8 +332,8 @@ impl DspProcessor {
         for (i, spec) in self.band_specs.iter().enumerate() {
             let mut energy = 0.0f32;
             let mut count = 0usize;
-            for k in spec.bin_start..=spec.bin_end.min(half - 1) {
-                energy += self.mags[k] * self.mags[k];
+            for &mag in &self.mags[spec.bin_start..=spec.bin_end.min(half - 1)] {
+                energy += mag * mag;
                 count += 1;
             }
             let band_rms = if count > 0 {

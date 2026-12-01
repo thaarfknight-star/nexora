@@ -36,7 +36,8 @@ pub struct ParsedLrc {
 /// Parse an LRC (or Enhanced LRC) document into sorted timestamped lines.
 pub fn parse_lrc(input: &str) -> ParsedLrc {
     let mut offset_ms: i64 = 0;
-    let mut raw_lines: Vec<(i64, String, Vec<(i64, String)>)> = Vec::new();
+    type RawLrcLine = (i64, String, Vec<(i64, String)>);
+    let mut raw_lines: Vec<RawLrcLine> = Vec::new();
     let mut has_word_timing = false;
 
     for raw_line in input.lines() {
