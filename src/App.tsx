@@ -1,4 +1,3 @@
-import { check as checkPluginUpdate } from "@tauri-apps/plugin-updater";
 import { latestReleaseNote } from "./releaseNotes";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopWallpaperRefraction, LiquidGlass, type LiquidGlassQuality, type LiquidGlassStyle, useEffectiveLiquidGlassQuality } from "./LiquidGlass";
@@ -1510,22 +1509,21 @@ function IslandApp() {
     window.setInterval(() => {
       invoke("island_heartbeat").catch(() => {});
     }, 5000);
-    // Silent startup update check via official @tauri-apps/plugin-updater (ReChat flow)
+    // Silent startup update check via custom Ed25519 + SHA-256 verified updater
     if (window.localStorage.getItem("nexora-auto-update") !== "0") {
       void (async () => {
         try {
-          const update = await checkPluginUpdate();
-          if (!update) return;
-          const notes = update.body ? "\n\n" + update.body : "";
-          const promptText = t(window.localStorage.getItem("nexora-language") === "fa" ? "fa" : "en", "updateConfirmPrompt").replace("{v}", update.version) + notes;
+          const update = await invoke<UpdateInfo>("check_updates");
+          if (!update.update_available || !update.available_version) return;
+          const notes = update.notes ? "\n\n" + update.notes : "";
+          const promptText = t(window.localStorage.getItem("nexora-language") === "fa" ? "fa" : "en", "updateConfirmPrompt").replace("{v}", update.available_version) + notes;
           if (!window.confirm(promptText)) return;
           try {
             window.localStorage.setItem("nexora-show-whats-new", "1");
           } catch {
             // ignore
           }
-          await invoke("prepare_for_update_exit").catch(() => {});
-          await update.downloadAndInstall();
+          await invoke("download_and_install_update");
         } catch {
           // silent on background startup check
         }
@@ -3794,14 +3792,14 @@ function SettingsView() {
     setUpdateError(null);
     void (async () => {
       try {
-        const update = await checkPluginUpdate();
-        if (!update) {
+        const update = await invoke<UpdateInfo>("check_updates");
+        if (!update.update_available || !update.available_version) {
           setInstallingUpdate(false);
           setUpdateProgressPct(null);
           return;
         }
-        const notes = update.body ? "\n\n" + update.body : "";
-        const promptText = t(language, "updateConfirmPrompt").replace("{v}", update.version) + notes;
+        const notes = update.notes ? "\n\n" + update.notes : "";
+        const promptText = t(language, "updateConfirmPrompt").replace("{v}", update.available_version) + notes;
         if (!window.confirm(promptText)) {
           setInstallingUpdate(false);
           setUpdateProgressPct(null);
@@ -3812,22 +3810,8 @@ function SettingsView() {
         } catch {
           // ignore
         }
-        await invoke("prepare_for_update_exit").catch(() => {});
-        let downloaded = 0;
-        let total = 0;
-        await update.downloadAndInstall((ev) => {
-          if (ev.event === "Started") {
-            total = ev.data.contentLength ?? 0;
-            setUpdateProgressPct(1);
-          } else if (ev.event === "Progress") {
-            downloaded += ev.data.chunkLength;
-            if (total > 0) {
-              setUpdateProgressPct(Math.min(99, Math.round((downloaded / total) * 100)));
-            }
-          } else if (ev.event === "Finished") {
-            setUpdateProgressPct(100);
-          }
-        });
+        await invoke("download_and_install_update");
+        setUpdateProgressPct(100);
       } catch (err) {
         setUpdateError(String(err));
         setInstallingUpdate(false);
