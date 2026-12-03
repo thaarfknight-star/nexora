@@ -2,11 +2,9 @@
 //! handing off to unified `Nexora-Setup.exe --update` after deterministic pre-exit cleanup.
 
 use futures_util::StreamExt;
-use nexora_installer_core::{
-    crypto::{sha256_file_hex, verify_minisign_file},
-    is_newer_version,
-};
+use nexora_installer_core::{compare_semver, crypto::verify_downloaded_artifact};
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::io::Write;
 use std::process::Command;
@@ -43,7 +41,7 @@ struct UpdateFeedPlatform {
     url: String,
     signature: String,
     #[serde(default)]
-    sha256: Option<String>,
+    sha256: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,7 +79,7 @@ pub async fn check(_app: AppHandle) -> Result<UpdateInfo, String> {
     let current = current_version();
     let feed = fetch_feed().await?;
     let remote = feed.version.trim_start_matches('v').to_string();
-    if is_newer_version(&current, &remote) {
+    if compare_semver(&current, &remote) == Ordering::Less {
         Ok(UpdateInfo {
             current_version: current,
             update_available: true,
@@ -104,7 +102,7 @@ pub async fn download_and_install(app: AppHandle) -> Result<(), String> {
     let current = current_version();
     let feed = fetch_feed().await?;
     let remote = feed.version.trim_start_matches('v').to_string();
-    if !is_newer_version(&current, &remote) {
+    if compare_semver(&current, &remote) != Ordering::Less {
         return Err("No update is available.".to_string());
     }
 
@@ -151,18 +149,14 @@ pub async fn download_and_install(app: AppHandle) -> Result<(), String> {
     }
     drop(file);
 
-    if let Some(expected_sha) = &platform.sha256 {
-        let actual_sha = sha256_file_hex(&temp_setup)
-            .map_err(|e| format!("SHA-256 verification failed: {e}"))?;
-        if !actual_sha.eq_ignore_ascii_case(expected_sha.trim()) {
-            let _ = std::fs::remove_file(&temp_setup);
-            return Err("Downloaded installer SHA-256 mismatch — aborted.".to_string());
-        }
-    }
-
-    if let Err(err) = verify_minisign_file(&temp_setup, &platform.signature, EMBEDDED_PUBKEY) {
+    if let Err(err) = verify_downloaded_artifact(
+        &temp_setup,
+        &platform.sha256,
+        &platform.signature,
+        EMBEDDED_PUBKEY,
+    ) {
         let _ = std::fs::remove_file(&temp_setup);
-        return Err(format!("Signature verification failed — aborted: {err}"));
+        return Err(format!("Update verification failed — aborted: {err}"));
     }
 
     prepare_for_update_exit("custom-updater-handoff");
