@@ -231,6 +231,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn embedded_pubkey_decodes_cleanly() {
+        nexora_installer_core::crypto::decode_pubkey(EMBEDDED_PUBKEY)
+            .expect("EMBEDDED_PUBKEY must be a valid Ed25519 minisign public key");
+    }
+
+    #[test]
     fn exit_cleanup_stages_keep_taskbar_restore_first_and_exit_last() {
         assert_eq!(EXIT_CLEANUP_STAGES[0], "restore_taskbar");
         assert_eq!(EXIT_CLEANUP_STAGES[1], "stop_watchdog");
