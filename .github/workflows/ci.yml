@@ -1,8 +1,5 @@
 name: CI & Release
 
-# One workflow for both jobs: CI on every push/PR, release on push to
-# main, tags and manual dispatch. The release jobs are guarded with
-# `if: github.event_name != 'pull_request'` so a PR never publishes.
 on:
   push:
     branches:
@@ -21,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python .github/scripts/bootstrap.py
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -35,21 +32,23 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Check setup UI syntax
+        run: node --check crates/nexora-setup/ui/setup.js
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
+      - uses: swatinem/rust-cache@v2
+
       - name: Check formatting
-        working-directory: src-tauri
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run Cargo tests
-        working-directory: src-tauri
-        run: cargo test
+        run: cargo test --workspace
 
   prepare-tag:
     if: github.event_name != 'pull_request'
@@ -86,17 +85,19 @@ jobs:
 
   build-windows:
     if: github.event_name != 'pull_request'
-    needs: prepare-tag
+    needs: [ci, prepare-tag]
     runs-on: windows-latest
     permissions:
       contents: write
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
 
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare-tag.outputs.tag }}
       - run: python .github/scripts/bootstrap.py
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -106,16 +107,28 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: swatinem/rust-cache@v2
+
+      - name: Build unified Nexora Setup & sign release
+        id: build
+        shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          ./scripts/build_release.ps1
+          if (Test-Path "dist-release/*.sig") {
+            echo "signed=true" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "signed=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ needs.prepare-tag.outputs.tag }}
-          releaseName: "Nexora v__VERSION__"
-          releaseDraft: true
-          prerelease: false
+          name: nexora-windows-release
+          path: dist-release/*
+          if-no-files-found: error
 
   publish:
     if: github.event_name != 'pull_request'
@@ -127,8 +140,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-windows-release
+          path: dist-release
+
       - name: Publish release & update feed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare-tag.outputs.tag }}
+          REQUIRE_UPDATER_SIGNATURE: ${{ needs.build-windows.outputs.signed == 'true' && '1' || '0' }}
         run: python3 .github/scripts/publish.py

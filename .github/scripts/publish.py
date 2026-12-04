@@ -1,246 +1,131 @@
 #!/usr/bin/env python3
-"""Publish the draft release and update the rolling update-feed release."""
-
+"""Publish Nexora GitHub Release from dist-release/ and update the rolling update-feed release."""
 import json
 import os
 import re
-import subprocess
-import tempfile
+import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-REPO = "thaarfknight-star/nexora"
+OWNER_REPO = os.environ.get("GITHUB_REPOSITORY", "thaarfknight-star/nexora")
+TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
+TAG = os.environ.get("TAG", "")
 FEED_TAG = "update-feed"
-TAG = os.environ["TAG"]
-VERSION = TAG.lstrip("v")
-CHANGELOG = Path("CHANGELOG.md")
-FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٫", "0123456789.")
+REQUIRE_SIG = os.environ.get("REQUIRE_UPDATER_SIGNATURE", "0") == "1"
+UA = "Nexora-Release-Publisher"
 
-
-def normalize_digits(text: str) -> str:
-    return text.translate(FA_DIGITS)
-
+def gh_api(method, path, payload=None, content_type="application/json", raw_bytes=None):
+    url = path if path.startswith("https://") else f"https://api.github.com{path}"
+    data = raw_bytes if raw_bytes is not None else (json.dumps(payload).encode("utf-8") if payload is not None else None)
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {TOKEN}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": UA,
+            "Content-Type": content_type,
+        },
+    )
+    with urllib.request.urlopen(req, timeout=60) as r:
+        body = r.read().decode("utf-8")
+        return json.loads(body) if body else {}
 
 def extract_notes(version: str) -> str:
-    if not CHANGELOG.exists():
-        return ""
-    content = CHANGELOG.read_text(encoding="utf-8")
-    pattern = re.compile(
-        r"^##\s+\[?v?([^\s\]-]+)[^\n]*\n(.*?)(?=^##\s+|\Z)",
-        re.MULTILINE | re.DOTALL,
-    )
-    target = normalize_digits(version)
-    for match in pattern.finditer(content):
-        heading_ver = normalize_digits(match.group(1))
-        if heading_ver == target:
-            return match.group(2).strip()
-    return ""
+    cl = Path("CHANGELOG.md")
+    if not cl.exists():
+        return f"Nexora v{version}"
+    content = cl.read_text(encoding="utf-8")
+    pattern = re.compile(r"^##\s+\[?v?([^\s\]-]+)[^\n]*\n(.*?)(?=^##\s+|\Z)", re.MULTILINE | re.DOTALL)
+    for m in pattern.finditer(content):
+        if m.group(1) == version:
+            return m.group(2).strip()
+    return f"Nexora v{version}"
 
+def ensure_release(tag: str, name: str, body: str):
+    releases = gh_api("GET", f"/repos/{OWNER_REPO}/releases?per_page=30")
+    rel = next((r for r in releases if r.get("tag_name") == tag), None)
+    if not rel:
+        return gh_api("POST", f"/repos/{OWNER_REPO}/releases", {
+            "tag_name": tag,
+            "name": name,
+            "body": body,
+            "draft": False,
+            "prerelease": False,
+        })
+    return gh_api("PATCH", f"/repos/{OWNER_REPO}/releases/{rel['id']}", {
+        "name": name,
+        "body": body,
+        "draft": False,
+        "prerelease": False,
+    })
 
-def run(
-    *args: str, check: bool = True, capture: bool = False
-) -> subprocess.CompletedProcess:
-    print(f"+ {' '.join(args)}")
-    return subprocess.run(args, check=check, text=True, capture_output=capture)
+def upload_asset(upload_base: str, existing_assets: list, name: str, data: bytes, content_type: str):
+    for a in existing_assets:
+        if a["name"] == name:
+            gh_api("DELETE", f"/repos/{OWNER_REPO}/releases/assets/{a['id']}")
+    return gh_api("POST", f"{upload_base}?name={name}", content_type=content_type, raw_bytes=data)
 
+def main() -> int:
+    if not TAG or not TOKEN:
+        print("TAG and GH_TOKEN are required.", file=sys.stderr)
+        return 1
 
-def release_asset_names(tag: str) -> list[str] | None:
-    """Asset names of the release, or None when the release does not exist."""
-    probe = run(
-        "gh",
-        "release",
-        "view",
-        tag,
-        "--repo",
-        REPO,
-        "--json",
-        "assets",
-        "--jq",
-        ".assets[].name",
-        check=False,
-        capture=True,
-    )
-    if probe.returncode != 0:
-        return None
-    return [line for line in probe.stdout.splitlines() if line]
+    version = TAG.lstrip("v")
+    dist = Path("dist-release")
+    exe_files = sorted(dist.glob("Nexora-*-setup.exe"))
+    if not exe_files:
+        print("No Nexora-*-setup.exe found in dist-release/.", file=sys.stderr)
+        return 1
+    exe_path = exe_files[0]
+    sig_path = Path(f"{exe_path}.sig")
+    sha_path = Path(f"{exe_path}.sha256")
 
+    signature = sig_path.read_text(encoding="utf-8").strip() if sig_path.exists() else ""
+    sha256 = sha_path.read_text(encoding="utf-8").strip() if sha_path.exists() else ""
+    if REQUIRE_SIG and not signature:
+        print("ERROR: REQUIRE_UPDATER_SIGNATURE=1 but .sig file is missing!", file=sys.stderr)
+        return 1
 
-def download_asset(tag: str, pattern: str, dest_dir: Path) -> Path | None:
-    """Download one asset by pattern; None when it is not in the release."""
-    result = run(
-        "gh",
-        "release",
-        "download",
-        tag,
-        "--repo",
-        REPO,
-        "--pattern",
-        pattern,
-        "--dir",
-        str(dest_dir),
-        "--clobber",
-        check=False,
-    )
-    if result.returncode != 0:
-        return None
-    path = dest_dir / pattern
-    return path if path.exists() else None
+    notes = extract_notes(version)
+    rel = ensure_release(TAG, f"Nexora {TAG}", notes)
+    upload_base = rel["upload_url"].split("{")[0]
+    assets = rel.get("assets", [])
 
+    exe_up = upload_asset(upload_base, assets, exe_path.name, exe_path.read_bytes(), "application/octet-stream")
+    if sig_path.exists():
+        upload_asset(upload_base, assets, sig_path.name, sig_path.read_bytes(), "text/plain")
+    if sha_path.exists():
+        upload_asset(upload_base, assets, sha_path.name, sha_path.read_bytes(), "text/plain")
 
-def build_fresh_feed(
-    version: str, notes: str, assets: list[str], tag: str, tmp: Path
-) -> dict:
-    """Build an update feed from scratch (first release / no latest.json).
-
-    Platforms point at real installer assets of the release. The signature
-    comes from the matching `.sig` asset when the build produced one; without
-    the updater configured there is no signature yet, and the feed says so.
-    When the release has no installer asset at all, the feed ships with no
-    platforms instead of inventing URLs to files that do not exist.
-    """
-    feed: dict = {
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    feed = {
         "version": version,
-        "pub_date": datetime.now(timezone.utc)
-        .replace(microsecond=0)
-        .isoformat()
-        .replace("+00:00", "Z"),
-        "platforms": {},
+        "notes": notes,
+        "pub_date": now_iso,
+        "platforms": {
+            "windows-x86_64": {
+                "signature": signature,
+                "sha256": sha256,
+                "url": exe_up["browser_download_url"],
+            }
+        },
     }
-    if notes:
-        feed["notes"] = notes
-    installer = next(
-        (name for name in assets if name.endswith("-setup.exe")),
-        next((name for name in assets if name.endswith(".msi")), None),
-    )
-    if installer is None:
-        print("WARNING: no installer asset in the release; feed has no platforms")
-        return feed
-    signature = ""
-    sig_path = download_asset(tag, installer + ".sig", tmp)
-    if sig_path is not None:
-        signature = sig_path.read_text(encoding="utf-8").strip()
-    if not signature:
-        print(
-            "WARNING: no .sig asset for "
-            f"{installer}; feed ships without a signature until the "
-            "updater is configured"
-        )
-    feed["platforms"]["windows-x86_64"] = {
-        "signature": signature,
-        "url": f"https://github.com/{REPO}/releases/download/{tag}/{installer}",
-    }
-    return feed
+    feed_bytes = json.dumps(feed, indent=2, ensure_ascii=False).encode("utf-8")
+    upload_asset(upload_base, assets, "latest.json", feed_bytes, "application/json")
 
+    # Update rolling update-feed release
+    feed_rel = ensure_release(FEED_TAG, "Nexora Update Feed", "Rolling signed update feed for Nexora.")
+    feed_upload_base = feed_rel["upload_url"].split("{")[0]
+    feed_assets = feed_rel.get("assets", [])
+    upload_asset(feed_upload_base, feed_assets, "update-feed.json", feed_bytes, "application/json")
+    upload_asset(feed_upload_base, feed_assets, "latest.json", feed_bytes, "application/json")
 
-def main() -> None:
-    notes = extract_notes(VERSION)
-    print(f"Extracted notes for {VERSION}: {len(notes)} chars")
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmp = Path(tmpdir)
-        latest_path = tmp / "latest.json"
-        feed_path = tmp / "update-feed.json"
-        release_exists = False
-
-        downloaded = run(
-            "gh",
-            "release",
-            "download",
-            TAG,
-            "--repo",
-            REPO,
-            "--pattern",
-            "latest.json",
-            "--dir",
-            str(tmp),
-            "--clobber",
-            check=False,
-        )
-        if downloaded.returncode == 0 and latest_path.exists():
-            feed = json.loads(latest_path.read_text(encoding="utf-8"))
-            release_exists = True
-        else:
-            print(
-                f"latest.json not found in release {TAG}; building a fresh feed"
-            )
-            assets = release_asset_names(TAG)
-            if assets is None:
-                print(f"release {TAG} not found; building a minimal feed")
-                feed = build_fresh_feed(VERSION, notes, [], TAG, tmp)
-            else:
-                release_exists = True
-                feed = build_fresh_feed(VERSION, notes, assets, TAG, tmp)
-
-        if notes:
-            feed["notes"] = notes
-        feed["pub_date"] = (
-            datetime.now(timezone.utc)
-            .replace(microsecond=0)
-            .isoformat()
-            .replace("+00:00", "Z")
-        )
-        feed_path.write_text(
-            json.dumps(feed, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
-
-        probe = run("gh", "release", "view", FEED_TAG, "--repo", REPO, check=False)
-        if probe.returncode == 0:
-            run(
-                "gh",
-                "release",
-                "upload",
-                FEED_TAG,
-                str(feed_path),
-                "--repo",
-                REPO,
-                "--clobber",
-            )
-        else:
-            run(
-                "gh",
-                "release",
-                "create",
-                FEED_TAG,
-                str(feed_path),
-                "--repo",
-                REPO,
-                "--title",
-                "Update Feed",
-                "--notes",
-                "Rolling update feed for Nexora.",
-            )
-
-        if not release_exists:
-            print(f"No release {TAG} to publish; feed published on its own.")
-            return
-        edit_cmd = [
-            "gh",
-            "release",
-            "edit",
-            TAG,
-            "--repo",
-            REPO,
-            "--draft=false",
-        ]
-        if notes:
-            notes_file = tmp / "notes.md"
-            notes_file.write_text(notes, encoding="utf-8")
-            edit_cmd.extend(["--notes-file", str(notes_file)])
-        run(*edit_cmd)
-        # Best-effort: also attach update-feed.json to the versioned tag release (ReChat convention)
-        run(
-            "gh",
-            "release",
-            "upload",
-            TAG,
-            str(feed_path),
-            "--repo",
-            REPO,
-            "--clobber",
-            check=False,
-        )
-
+    print(f"Published Nexora {TAG} | asset={exe_path.name} ({exe_path.stat().st_size} bytes) | sig_len={len(signature)} | sha256={sha256}")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

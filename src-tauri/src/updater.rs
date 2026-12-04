@@ -1,10 +1,21 @@
-//! Official Tauri v2 update engine (`tauri-plugin-updater`), matching ReChat's
-//! 3-part architecture: signed GitHub Releases + rolling `update-feed.json` +
-//! minisign-verified passive install.
+//! Custom Ed25519 + SHA-256 verified update engine powered by `nexora-installer-core`,
+//! handing off to unified `Nexora-Setup.exe --update` after deterministic pre-exit cleanup.
 
-use serde::Serialize;
+use futures_util::StreamExt;
+use nexora_installer_core::{compare_semver, crypto::verify_downloaded_artifact};
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::io::Write;
+use std::process::Command;
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_updater::UpdaterExt;
+
+/// Rolling update feed URL hosted on GitHub Releases.
+pub const UPDATE_FEED_URL: &str =
+    "https://github.com/thaarfknight-star/nexora/releases/download/update-feed/update-feed.json";
+
+/// Embedded Ed25519 minisign public key (matches GitHub Actions TAURI_SIGNING_PRIVATE_KEY).
+pub const EMBEDDED_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZCMEZENDMxOEFFNjgxMDMKUldRRGdlYUtNZFFQKzAydWJkOFNLZ3NVWXRiZDh4Kyt3SUJ4QUh6N3hrZUE1ZVZGbGlhcTBIdlEK";
 
 /// Event emitted while an update downloads.
 pub const PROGRESS_EVENT: &str = "update-progress";
@@ -25,70 +36,137 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct UpdateFeedPlatform {
+    url: String,
+    signature: String,
+    #[serde(default)]
+    sha256: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateFeed {
+    version: String,
+    #[serde(default)]
+    notes: Option<String>,
+    platforms: HashMap<String, UpdateFeedPlatform>,
+}
+
 pub fn current_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-/// Check the rolling `update-feed.json` via `tauri-plugin-updater`.
-pub async fn check(app: AppHandle) -> Result<UpdateInfo, String> {
-    let current = current_version();
-    let update = app
-        .updater()
-        .map_err(|e| format!("Updater is not configured: {e}"))?
-        .check()
+async fn fetch_feed() -> Result<UpdateFeed, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("Nexora-Updater/2.2")
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+    let resp = client
+        .get(UPDATE_FEED_URL)
+        .send()
         .await
-        .map_err(|e| format!("Update check failed: {e}"))?;
-    match update {
-        Some(update) => Ok(UpdateInfo {
+        .map_err(|e| format!("Failed to reach update feed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Update feed returned HTTP {}", resp.status()));
+    }
+    resp.json::<UpdateFeed>()
+        .await
+        .map_err(|e| format!("Invalid update feed JSON: {e}"))
+}
+
+/// Check the rolling `update-feed.json` and compare semver.
+pub async fn check(_app: AppHandle) -> Result<UpdateInfo, String> {
+    let current = current_version();
+    let feed = fetch_feed().await?;
+    let remote = feed.version.trim_start_matches('v').to_string();
+    if compare_semver(&current, &remote) == Ordering::Less {
+        Ok(UpdateInfo {
             current_version: current,
             update_available: true,
-            available_version: Some(update.version.clone()),
-            notes: update.body.clone(),
-        }),
-        None => Ok(UpdateInfo {
+            available_version: Some(remote),
+            notes: feed.notes,
+        })
+    } else {
+        Ok(UpdateInfo {
             current_version: current,
             update_available: false,
             available_version: None,
             notes: None,
-        }),
+        })
     }
 }
 
-/// Download, verify minisign signature, and install via `tauri-plugin-updater`
-/// in passive mode, shutting down any live-translate helper first.
+/// Download `Nexora-<ver>-setup.exe` to `%TEMP%`, verify SHA-256 + Ed25519 minisign
+/// signature, run deterministic pre-exit cleanup, and launch `Nexora-Setup.exe --update`.
 pub async fn download_and_install(app: AppHandle) -> Result<(), String> {
-    let update = app
-        .updater()
-        .map_err(|e| format!("Updater is not configured: {e}"))?
-        .check()
+    let current = current_version();
+    let feed = fetch_feed().await?;
+    let remote = feed.version.trim_start_matches('v').to_string();
+    if compare_semver(&current, &remote) != Ordering::Less {
+        return Err("No update is available.".to_string());
+    }
+
+    let platform = feed
+        .platforms
+        .get("windows-x86_64")
+        .or_else(|| feed.platforms.get("windows-x86_64-nsis"))
+        .ok_or_else(|| "No Windows x86_64 installer found in update feed.".to_string())?;
+
+    if platform.signature.trim().is_empty() {
+        return Err("Refusing to install unsigned update package.".to_string());
+    }
+
+    let client = reqwest::Client::builder()
+        .user_agent("Nexora-Updater/2.2")
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let resp = client
+        .get(&platform.url)
+        .send()
         .await
-        .map_err(|e| format!("Update check failed: {e}"))?
-        .ok_or_else(|| "No update is available.".to_string())?;
+        .map_err(|e| format!("Update download failed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Installer download returned HTTP {}",
+            resp.status()
+        ));
+    }
+
+    let total = resp.content_length();
+    let temp_setup = std::env::temp_dir().join(format!("Nexora-{remote}-setup.exe"));
+    let mut file = std::fs::File::create(&temp_setup)
+        .map_err(|e| format!("Failed to create temp installer: {e}"))?;
 
     let mut downloaded: u64 = 0;
-    let progress_app = app.clone();
-    let exit_app = app.clone();
-    update
-        .download_and_install(
-            move |chunk_length, content_length| {
-                downloaded += chunk_length as u64;
-                let _ = progress_app.emit(
-                    PROGRESS_EVENT,
-                    UpdateProgress {
-                        downloaded,
-                        total: content_length,
-                    },
-                );
-            },
-            move || {
-                prepare_for_update_exit("updater-on-before-exit");
-                exit_app.cleanup_before_exit();
-                std::process::exit(0);
-            },
-        )
-        .await
-        .map_err(|e| format!("Update download/install failed: {e}"))?;
-    app.restart()
+    let mut stream = resp.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let bytes = chunk.map_err(|e| format!("Download stream error: {e}"))?;
+        file.write_all(&bytes)
+            .map_err(|e| format!("Failed writing installer: {e}"))?;
+        downloaded += bytes.len() as u64;
+        let _ = app.emit(PROGRESS_EVENT, UpdateProgress { downloaded, total });
+    }
+    drop(file);
+
+    if let Err(err) = verify_downloaded_artifact(
+        &temp_setup,
+        &platform.sha256,
+        &platform.signature,
+        EMBEDDED_PUBKEY,
+    ) {
+        let _ = std::fs::remove_file(&temp_setup);
+        return Err(format!("Update verification failed — aborted: {err}"));
+    }
+
+    prepare_for_update_exit("custom-updater-handoff");
+    Command::new(&temp_setup)
+        .arg("--update")
+        .spawn()
+        .map_err(|e| format!("Failed to launch Nexora Setup: {e}"))?;
+
+    app.cleanup_before_exit();
+    std::process::exit(0);
 }
 
 /// Canonical pre-exit cleanup stage order before installer handoff or shutdown.
@@ -151,6 +229,12 @@ pub fn prepare_for_update_exit(reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_pubkey_decodes_cleanly() {
+        nexora_installer_core::crypto::decode_pubkey(EMBEDDED_PUBKEY)
+            .expect("EMBEDDED_PUBKEY must be a valid Ed25519 minisign public key");
+    }
 
     #[test]
     fn exit_cleanup_stages_keep_taskbar_restore_first_and_exit_last() {

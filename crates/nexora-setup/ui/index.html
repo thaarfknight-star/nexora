@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nexora Setup</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="frame">
+    <header class="titlebar">
+      <div class="tb-brand">
+        <img src="./assets/logo.png" alt="Nexora" />
+        <span>NEXORA</span>
+      </div>
+      <div class="tb-right">
+        <button class="lang-pill" id="btnLang">فارسی</button>
+        <button class="win-btn" id="btnMin">&#x2013;</button>
+        <button class="win-btn close" id="btnClose">&#x2715;</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="left-col">
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div class="logo-stage idle" id="logoStage">
+            <svg class="ring-svg" viewBox="0 0 196 196">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#D946EF"/>
+                  <stop offset="50%" stop-color="#8B5CF6"/>
+                  <stop offset="100%" stop-color="#00E5E5"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="98" cy="98" r="90"/>
+              <circle class="ring-fg" id="ringProgress" cx="98" cy="98" r="90"/>
+            </svg>
+            <img class="logo-img" src="./assets/logo.png" alt="Nexora" />
+            <div class="done-tick">&#x2713;</div>
+          </div>
+          <div class="brand-name">NEXORA</div>
+          <p class="brand-sub" id="brandSub">Adaptive Dynamic Island for Windows.</p>
+        </div>
+        <div class="left-footer">
+          <span id="footerVer">v1.6.0</span>
+          <span id="footerArch">x64 • Per-User</span>
+        </div>
+      </section>
+
+      <section class="right-col">
+        <div>
+          <span class="badge" id="statusBadge">SETUP</span>
+          <h1 id="mainTitle">Install Nexora</h1>
+          <p class="desc" id="mainDesc"></p>
+
+          <div id="installForm">
+            <div class="card">
+              <div style="font-size:12.5px;color:var(--muted);" id="lblDir">Install Folder</div>
+              <div class="path-row">
+                <input class="path-input" id="inputDir" type="text" />
+                <button class="btn btn-secondary" style="height:36px;padding:0 14px;" id="btnBrowse">Browse</button>
+              </div>
+              <div class="disk-meta">
+                <span id="lblNeeded"></span>
+                <span id="lblFree"></span>
+              </div>
+            </div>
+            <div class="card checks">
+              <label class="chk"><input type="checkbox" id="chkStartMenu" checked /><span id="lblStartMenu">Start Menu shortcut</span></label>
+              <label class="chk"><input type="checkbox" id="chkDesktop" checked /><span id="lblDesktop">Desktop shortcut</span></label>
+              <label class="chk"><input type="checkbox" id="chkAutostart" /><span id="lblAutostart">Start with Windows</span></label>
+              <label class="chk"><input type="checkbox" id="chkLaunch" checked /><span id="lblLaunch">Open Nexora when done</span></label>
+            </div>
+          </div>
+
+          <div id="uninstallForm" class="card hidden">
+            <label class="chk">
+              <input type="checkbox" id="chkRemoveData" />
+              <span id="lblRemoveData">Also remove my settings and local app data</span>
+            </label>
+          </div>
+
+          <div id="progressArea" class="card hidden">
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span id="progStep">Preparing...</span>
+              <span id="progPct">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+          </div>
+
+          <div id="errorBox" class="error-box hidden"></div>
+        </div>
+
+        <div class="actions" id="actionsBar"></div>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="./setup.js"></script>
+</body>
+</html>

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0] - 2026-12-03
+
+### Unified Custom Setup & Verified Ed25519/SHA-256 Updater
+- Replaced stock NSIS installer and `tauri-plugin-updater` with ONE unified `Nexora-Setup.exe` (`crates/nexora-installer-core` + `crates/nexora-setup`) matching Nexora 2.0 Near Black / Electric Indigo styling with EN/FA RTL support.
+- Added sealed zstd block payload (`nexora-pack`) with master + per-file SHA-256 verification, atomic swap/rollback, legacy NSIS migration, and silent CLI (`/S`, `--update`, `--uninstall`).
+- Built custom Ed25519 + SHA-256 verified updater in `src-tauri/src/updater.rs` preserving deterministic `prepare_for_update_exit` cleanup.
+
 ## [2.1.0] - 2026-12-01
 
 ### Real-Time Audio Visualizer & Synced Lyrics Engines

@@ -17,6 +17,34 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.2.0",
+    date: "2026-12-03",
+    title: {
+      en: "NEXORA 2.2 — Unified Custom Setup & Verified Updater",
+      fa: "نکسورا ۲.۲ — نصاب اختصاصی یکپارچه و آپدیتر امن",
+    },
+    features: {
+      en: [
+        "Unified custom Nexora Setup & Updater (crates/nexora-setup + crates/nexora-installer-core) styled in Nexora 2.0 Near Black / Electric Indigo glass with full EN/FA RTL support.",
+        "Sealed zstd block payload with per-file + master SHA-256 verification, atomic replace with rollback, legacy NSIS migration, and silent CLI switches.",
+        "Built-in Ed25519 + SHA-256 verified custom updater replacing tauri-plugin-updater while preserving deterministic pre-exit cleanup.",
+      ],
+      fa: [
+        "نصاب و آپدیتر اختصاصی و یکپارچه Nexora با طراحی شیشه‌ای تیره نکسورا ۲.۰ و پشتیبانی کامل فارسی/RTL.",
+        "بسته‌بندی امن zstd با بررسی دوگانه SHA-256 و امضای Ed25519، جایگزینی اتمیک با Rollback و مهاجرت خودکار از NSIS قبلی.",
+        "آپدیتر اختصاصی جایگزین پلاگین پیش‌فرض با حفظ کامل مراحل پاکسازی امن پیش از خروج.",
+      ],
+    },
+    fixes: {
+      en: [
+        "Automatic Windows shell icon cache refresh (SHChangeNotify) on install and update.",
+      ],
+      fa: [
+        "به‌روزرسانی خودکار کش آیکون ویندوز (SHChangeNotify) هنگام نصب و آپدیت.",
+      ],
+    },
+  },
+  {
     version: "2.1.0",
     date: "2026-12-01",
     title: {
