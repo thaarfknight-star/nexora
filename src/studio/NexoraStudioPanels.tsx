@@ -850,7 +850,27 @@ export const StudioAboutPanel = memo(function StudioAboutPanel({
       <NxCard title="NEXORA Desktop Environment" badge={<NxBadge tone="accent">v{appVersion}</NxBadge>}>
         <div className="nx-widget-stack" style={{ fontSize: 12.5, color: "var(--island-subtext)" }}>
           <div>{fa ? "معماری: Tauri v2 + Rust + React 18 + TypeScript" : "Stack: Tauri v2 + Rust + React 18 + TypeScript"}</div>
-          <div>{fa ? "توسعه‌دهنده: Taha Arefi" : "Author: Taha Arefi"}</div>
+          <div>{fa ? "کپی‌رایت: Copyright © 2026 Taha Arefi" : "Copyright © 2026 Taha Arefi"}</div>
+          <div>
+            {fa ? "تلگرام: " : "Telegram: "}
+            <a
+              href="https://t.me/tha_arf"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ direction: "ltr", color: "var(--accent, #38bdf8)", textDecoration: "none", fontWeight: 600 }}
+            >
+              @tha_arf
+            </a>
+          </div>
+          <div>
+            {fa ? "ایمیل: " : "Email: "}
+            <a
+              href="mailto:thaarfknight@gmail.com"
+              style={{ direction: "ltr", color: "var(--accent, #38bdf8)", textDecoration: "none", fontWeight: 600 }}
+            >
+              thaarfknight@gmail.com
+            </a>
+          </div>
           <div>{fa ? "مجوز: MIT OR Apache-2.0" : "License: MIT OR Apache-2.0"}</div>
           <div>
             {fa
