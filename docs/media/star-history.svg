@@ -58,21 +58,21 @@
 
   <!-- Gridlines & Axis Ticks -->
   <line x1="76" y1="286.0" x2="704" y2="286.0" stroke="rgba(167,139,250,0.12)" stroke-width="1" stroke-dasharray="4 5" /><text x="62" y="290.0" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">0</text><line x1="76" y1="239.0" x2="704" y2="239.0" stroke="rgba(167,139,250,0.12)" stroke-width="1" stroke-dasharray="4 5" /><text x="62" y="243.0" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">1</text><line x1="76" y1="192.0" x2="704" y2="192.0" stroke="rgba(167,139,250,0.12)" stroke-width="1" stroke-dasharray="4 5" /><text x="62" y="196.0" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">2</text><line x1="76" y1="145.0" x2="704" y2="145.0" stroke="rgba(167,139,250,0.12)" stroke-width="1" stroke-dasharray="4 5" /><text x="62" y="149.0" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">3</text><line x1="76" y1="98.0" x2="704" y2="98.0" stroke="rgba(167,139,250,0.12)" stroke-width="1" stroke-dasharray="4 5" /><text x="62" y="102.0" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">4</text>
-  <text x="76.0" y="310" text-anchor="start" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Nov 18</text><text x="295.8" y="310" text-anchor="middle" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Nov 25</text><text x="484.2" y="310" text-anchor="middle" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Dec 01</text><text x="704.0" y="310" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Dec 08</text>
+  <text x="76.0" y="310" text-anchor="start" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Nov 18</text><text x="285.3" y="310" text-anchor="middle" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Nov 25</text><text x="494.7" y="310" text-anchor="middle" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Dec 02</text><text x="704.0" y="310" text-anchor="end" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5">Dec 09</text>
 
   <!-- Axes -->
   <line x1="76" y1="286" x2="704" y2="286" stroke="rgba(167,139,250,0.28)" stroke-width="1.2" />
   <line x1="76" y1="98" x2="76" y2="286" stroke="rgba(167,139,250,0.28)" stroke-width="1.2" />
 
   <!-- Area & Glowing Line -->
-  <path d="M 76.0 286.0 L 421.4 239.0 L 704.0 239.0 L 704.0 286.0 L 76.0 286.0 Z" fill="url(#nxArea)" />
-  <path d="M 76.0 286.0 L 421.4 239.0 L 704.0 239.0" fill="none" stroke="url(#nxLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#nxSoftGlow)" />
+  <path d="M 76.0 286.0 L 405.0 239.0 L 704.0 239.0 L 704.0 286.0 L 76.0 286.0 Z" fill="url(#nxArea)" />
+  <path d="M 76.0 286.0 L 405.0 239.0 L 704.0 239.0" fill="none" stroke="url(#nxLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#nxSoftGlow)" />
 
   <!-- Points -->
-  <circle cx="76.0" cy="286.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="421.4" cy="239.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="704.0" cy="239.0" r="9" fill="rgba(113,59,255,0.28)" /><circle cx="704.0" cy="239.0" r="4.5" fill="#A78BFA" stroke="#FFFFFF" stroke-width="1.5" />
+  <circle cx="76.0" cy="286.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="405.0" cy="239.0" r="3.2" fill="#713BFF" stroke="#E0E7FF" stroke-width="1.2" /><circle cx="704.0" cy="239.0" r="9" fill="rgba(113,59,255,0.28)" /><circle cx="704.0" cy="239.0" r="4.5" fill="#A78BFA" stroke="#FFFFFF" stroke-width="1.5" />
 
   <!-- Axis Label & Footer -->
   <text x="26" y="192" text-anchor="middle" transform="rotate(-90 26 192)" fill="#8E92A4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="600">GitHub Stars</text>
-  <text x="76" y="342" fill="#74798C" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11">NEXORA 2.0 Theme  &#8226;  Updated 2026-12-08</text>
+  <text x="76" y="342" fill="#74798C" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11">NEXORA 2.0 Theme  &#8226;  Updated 2026-12-09</text>
   <text x="704" y="342" text-anchor="end" fill="#A78BFA" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11">github.com/thaarfknight-star/nexora</text>
 </svg>
