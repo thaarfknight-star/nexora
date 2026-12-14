@@ -1,4 +1,4 @@
-//! Phase 1-3 Benchmark CLI (`nexora_bench`).
+//! Phase 1-4 Benchmark CLI (`nexora_bench`).
 //!
 //! Usage:
 //!   --generate-sample-wav <path.wav>
@@ -6,7 +6,10 @@
 //!   --eval-set <path.jsonl> [--nxmt <model.nxmt>] [--out <results.jsonl>]
 //!   --compare <current.jsonl> <teacher.jsonl> <pilot.jsonl> --out <report.md>
 //!   --wer-manifest <manifest.jsonl> [--whisper-model <ggml.bin>] [--silero-vad <silero_vad.onnx>]
+//!   --soak-30m [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero_vad.onnx>]
 
+use nexora_pipeline::shared_pipeline::{PcmSliceSource, SharedPipeline, SharedPipelineConfig};
+use nexora_pipeline::subtitles::SubtitleOverlayState;
 use nexora_pipeline::vad::{AdaptiveSpectralVad, VadConfig};
 use nexora_pipeline::wer::{load_wer_manifest, word_error_rate};
 use nexora_pipeline::{
@@ -20,11 +23,12 @@ use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process;
+use std::thread;
 use std::time::Instant;
 
 fn print_usage() {
     eprintln!(
-        "nexora_bench — Offline pipeline benchmark CLI (Phases 1-3)\n\
+        "nexora_bench — Offline pipeline benchmark CLI (Phases 1-4)\n\
          \n\
          OPTIONS:\n\
            --wav <path.wav> [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
@@ -37,6 +41,8 @@ fn print_usage() {
                Generate side-by-side Markdown comparison table\n\
            --wer-manifest <manifest.jsonl> [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
                Measure VAD + STT WER (%) and p50/p95 latency across labeled WAV clips\n\
+           --soak-30m [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
+               Run a 360-utterance simulated 30-minute soak test through SharedPipeline + SubtitleOverlayState\n\
            --help\n\
                Show this help message"
     );
@@ -113,6 +119,25 @@ impl SttEngine for BoxedStt {
     }
 }
 
+struct BoxedMt(Box<dyn MtEngine>);
+impl MtEngine for BoxedMt {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+    fn translate_en_to_fa(&mut self, en: &str) -> Result<String, String> {
+        self.0.translate_en_to_fa(en)
+    }
+}
+
+fn build_mt(nxmt_path: Option<&PathBuf>) -> Result<Box<dyn MtEngine>, String> {
+    if let Some(model_p) = nxmt_path {
+        let mt = RealNexoraMt::from_file(model_p, nexora_mt::DEFAULT_MAX_NEW_TOKENS)?;
+        Ok(Box::new(mt))
+    } else {
+        Ok(Box::new(MockMtEngine))
+    }
+}
+
 fn run_wav_mode(
     path: PathBuf,
     nxmt_path: Option<PathBuf>,
@@ -132,27 +157,16 @@ fn run_wav_mode(
 
     let vad = BoxedVad(build_vad(silero_path.as_ref())?);
     let stt = BoxedStt(build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?);
+    let mt = BoxedMt(build_mt(nxmt_path.as_ref())?);
 
-    let summary = if let Some(model_p) = nxmt_path {
-        let mt = RealNexoraMt::from_file(&model_p, nexora_mt::DEFAULT_MAX_NEW_TOKENS)?;
-        run_audio_pipeline(
-            &samples,
-            vad,
-            stt,
-            mt,
-            MockTtsEngine,
-            DEFAULT_CHANNEL_CAPACITY,
-        )?
-    } else {
-        run_audio_pipeline(
-            &samples,
-            vad,
-            stt,
-            MockMtEngine,
-            MockTtsEngine,
-            DEFAULT_CHANNEL_CAPACITY,
-        )?
-    };
+    let summary = run_audio_pipeline(
+        &samples,
+        vad,
+        stt,
+        mt,
+        MockTtsEngine,
+        DEFAULT_CHANNEL_CAPACITY,
+    )?;
 
     for item in &summary.items {
         println!(
@@ -181,6 +195,88 @@ fn run_wav_mode(
     println!(
         "Dubbing Start p50={:.2}ms  p95={:.2}ms  (target <= 2500 ms)",
         summary.dubbing_total.p50_ms, summary.dubbing_total.p95_ms
+    );
+    Ok(())
+}
+
+fn run_soak_30m_mode(
+    nxmt_path: Option<PathBuf>,
+    whisper_path: Option<PathBuf>,
+    silero_path: Option<PathBuf>,
+) -> Result<(), String> {
+    let info = print_machine_banner();
+    let rss_start = current_process_rss_mb();
+
+    // 360 utterances = 1 sentence every 5 seconds over a 30-minute gaming session.
+    let utterances = 360usize;
+    let mut audio = Vec::with_capacity(utterances * 14_400);
+    for _ in 0..utterances {
+        audio.extend(std::iter::repeat(0.25f32).take(6_400)); // 400 ms speech
+        audio.extend(std::iter::repeat(0.0f32).take(8_000)); // 500 ms silence
+    }
+
+    let vad = BoxedVad(build_vad(silero_path.as_ref())?);
+    let stt = BoxedStt(build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?);
+    let mt = BoxedMt(build_mt(nxmt_path.as_ref())?);
+
+    let t0 = Instant::now();
+    let (pipeline, sub_rx, dub_rx) = SharedPipeline::start(
+        PcmSliceSource::new(audio, 512),
+        vad,
+        stt,
+        mt,
+        SharedPipelineConfig::default(),
+    );
+    let dub_rx = dub_rx.expect("dubbing consumer enabled in soak test");
+
+    let sub_thread = thread::spawn(move || {
+        let mut overlay = SubtitleOverlayState::default();
+        let mut latencies = Vec::with_capacity(utterances);
+        let mut max_visible = 0usize;
+        for ev in sub_rx {
+            latencies.push(ev.total_latency_ms);
+            let now_ms = ev.end_ms;
+            let visible = overlay.push(ev, now_ms);
+            max_visible = max_visible.max(visible.len());
+        }
+        (latencies, max_visible)
+    });
+
+    let dub_thread = thread::spawn(move || {
+        let mut count = 0u64;
+        for _job in dub_rx {
+            count += 1;
+        }
+        count
+    });
+
+    let metrics = pipeline.join()?;
+    let (sub_latencies, max_visible) = sub_thread
+        .join()
+        .map_err(|_| "Subtitle consumer panicked".to_string())?;
+    let dub_count = dub_thread
+        .join()
+        .map_err(|_| "Dubbing consumer panicked".to_string())?;
+    let wall_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let rss_end = current_process_rss_mb();
+    let st = compute_stats(&sub_latencies);
+
+    println!("=== Phase 4 Shared Pipeline 30-Minute Simulated Soak ===");
+    println!(
+        "Utterances finalized: {} | Subtitles: {} (dropped: {}) | Dubbing jobs: {} (dropped: {})",
+        metrics.sentences_finalized,
+        metrics.subtitles_delivered,
+        metrics.dropped_subtitles,
+        dub_count,
+        metrics.dropped_dubbing_jobs
+    );
+    println!(
+        "Subtitle latency: p50={:.2}ms | p95={:.2}ms | max={:.2}ms (target <= 1500 ms)",
+        st.p50_ms, st.p95_ms, st.max_ms
+    );
+    println!(
+        "Overlay max visible lines: {} | Wall time: {:.1}ms | RSS: {:.1} MB -> {:.1} MB",
+        max_visible, wall_ms, rss_start, rss_end
     );
     Ok(())
 }
@@ -386,6 +482,7 @@ fn main() {
                 run_wer_mode(PathBuf::from(&args[1]), whisper_path, silero_path)
             }
         }
+        "--soak-30m" => run_soak_30m_mode(nxmt_path, whisper_path, silero_path),
         other => Err(format!("Unknown argument: {other}")),
     };
 

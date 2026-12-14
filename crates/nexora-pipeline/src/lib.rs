@@ -15,6 +15,8 @@ pub mod resample;
 pub mod segmenter;
 pub mod stt;
 pub mod vad;
+pub mod shared_pipeline;
+pub mod subtitles;
 pub mod wer;
 
 use crate::segmenter::{SegmenterConfig, SentenceSegmenter};
