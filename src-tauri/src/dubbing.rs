@@ -4,7 +4,7 @@
 //! via `PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE` so dubbed output never
 //! loops back) or a **Specific Window / Application** (`INCLUDE_TARGET_PROCESS_TREE`),
 //! transcribes English speech via Whisper, translates to Persian via the active
-//! Nexora translation provider (offline `Nexora-MT v2`, Gemini, Google Cloud, or
+//! Nexora translation provider (offline `Nexora-MT v4`, Gemini, Google Cloud, or
 //! Google Free), synthesizes natural Persian speech with Piper ONNX neural voices
 //! (`fa_IR-amir-medium` / `fa_IR-gyro-medium`), and smoothly ducks original audio
 //! volume using Windows `ISimpleAudioVolume` while playing the dubbed voice.

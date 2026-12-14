@@ -501,19 +501,23 @@ impl TranslateProvider for GeminiTranslateProvider {
     }
 }
 
-/// Filename for Nexora's custom offline translation model (Nexora-MT v2, Per-Row INT8).
-pub const LOCAL_TRANSLATE_MODEL_FILENAME: &str = "nexora-mt-en-fa-v2.nxmt";
-/// Legacy v1 filename cleaned up automatically on upgrade/removal.
-pub const LEGACY_LOCAL_TRANSLATE_MODEL_FILENAME: &str = "nexora-mt-en-fa-v1.nxmt";
-/// Verified SHA-256 hex digest for `nexora-mt-en-fa-v2.nxmt` (53,234,765 bytes).
+/// Filename for Nexora's custom offline translation model (Nexora-MT v4, Deep-Encoder RoPE+GQA, Per-Row INT8).
+pub const LOCAL_TRANSLATE_MODEL_FILENAME: &str = "nexora-mt-en-fa-v4.nxmt";
+/// Legacy model filenames cleaned up automatically on upgrade/removal.
+pub const LEGACY_LOCAL_TRANSLATE_MODEL_FILENAMES: &[&str] = &[
+    "nexora-mt-en-fa-v1.nxmt",
+    "nexora-mt-en-fa-v2.nxmt",
+    "nexora-mt-en-fa-v3.nxmt",
+];
+/// Verified SHA-256 hex digest for `nexora-mt-en-fa-v4.nxmt` (60,559,214 bytes).
 pub const LOCAL_TRANSLATE_MODEL_SHA256: &str =
-    "a9dd2b9ecbcbb5aa0204c2aafb4320c5e68fc3895dfcefc1410a59ed5b80fef9";
+    "19f970f648424c50359ae71aa294273e2be396106e62fbac825b5a8036002efc";
 
-/// Official release URL for the Per-Row INT8 quantized Nexora-MT v2 offline model (~50.8 MB).
+/// Official release URL for the Per-Row INT8 quantized Nexora-MT v4 offline model (~57.8 MB).
 pub const LOCAL_TRANSLATE_MODEL_URL: &str =
-    "https://github.com/thaarfknight-star/nexora/releases/download/nexora-mt-v2/nexora-mt-en-fa-v2.nxmt";
+    "https://github.com/thaarfknight-star/nexora/releases/download/nexora-mt-v4/nexora-mt-en-fa-v4.nxmt";
 
-/// Pure-Rust offline translation provider powered by Nexora-MT v1 (`.nxmt`).
+/// Pure-Rust offline translation provider powered by Nexora-MT v4 (`.nxmt` v3).
 pub struct LocalTranslateProvider {
     model_path: Option<std::path::PathBuf>,
 }
@@ -532,12 +536,12 @@ impl TranslateProvider for LocalTranslateProvider {
     fn translate(&self, req: &TranslateRequest<'_>) -> Result<String, TranslateError> {
         let Some(ref path) = self.model_path else {
             return Err(TranslateError::Unsupported(
-                "Local Nexora-MT v2 model path is not configured".to_string(),
+                "Local Nexora-MT v4 model path is not configured".to_string(),
             ));
         };
         if !path.exists() {
             return Err(TranslateError::Unsupported(
-                "Local Nexora-MT v2 model (nexora-mt-en-fa-v2.nxmt) is not installed yet"
+                "Local Nexora-MT v4 model (nexora-mt-en-fa-v4.nxmt) is not installed yet"
                     .to_string(),
             ));
         }
