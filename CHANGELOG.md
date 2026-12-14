@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0] - 2026-12-14
+
+### Simple-First 1-Click Subtitles & Live Dubbing UI
+- **1-Click Quick Control Hub in Settings → Integrations**: Replaced the wall of technical accordion cards with two crystal-clear side-by-side cards (**Live Subtitles** and **Persian Live Dubbing**) featuring single-click automatic setup (installs Whisper + Persian Voice + **Nexora-MT v4** in one step), instant Start/Stop, Offline (`Nexora-MT v4`) vs. Online Free toggle, and an always-available **Test Voice** button.
+- **Unified Plain-Language Audio Source**: Placed one shared **All Audio (Recommended)** vs. **Single App** selector right below the cards with a clear tip that *All Audio* works reliably with Chrome/YouTube (avoiding Chrome's separate audio-service subprocess pitfall).
+- **Clean Collapsible Advanced Settings**: Moved Whisper model selection, Nexora-MT v4 management, Cloud API keys, Audio Ducking, Speech Speed, Offline Voice Cloning, and Custom Subtitle CSS into a tidy **Advanced Settings** drawer.
+
 ## [2.3.1] - 2026-12-14
 
 ### Nexora-Voice Live Dubbing Reliability Fixes
