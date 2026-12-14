@@ -14,7 +14,14 @@
 
 use crate::persian_g2p::enhance_persian_for_tts;
 use crate::shared_pipeline::DubbingJob;
-use crate::{compute_stats, LatencyStats, TtsAudio, TtsEngine};
+use crate::{compute_stats, LatencyStats, TtsEngine};
+
+/// Synthesized mono PCM audio buffer ready for playback.
+#[derive(Debug, Clone)]
+pub struct TtsAudio {
+    pub sample_rate: u32,
+    pub samples: Vec<f32>,
+}
 use crossbeam_channel::Receiver;
 use serde::Serialize;
 use std::f32::consts::PI;
@@ -251,10 +258,14 @@ impl DubbingWorker {
                 };
 
                 let t0 = Instant::now();
-                let mut audio = tts.synthesize(&text_for_tts)?;
+                let (sample_rate, mut samples) = tts.synthesize_fa(&text_for_tts)?;
                 if speed > 1.01 {
-                    audio.samples = ola_time_stretch(&audio.samples, speed);
+                    samples = ola_time_stretch(&samples, speed);
                 }
+                let audio = TtsAudio {
+                    sample_rate,
+                    samples,
+                };
                 let tts_ms = t0.elapsed().as_secs_f64() * 1000.0;
                 tts_latencies.push(tts_ms);
                 dub_start_latencies.push(job.subtitle_latency_ms + tts_ms);
@@ -337,15 +348,12 @@ pub mod piper_in_process {
             "piper-in-process (sherpa-rs)"
         }
 
-        fn synthesize(&mut self, text_fa: &str) -> Result<TtsAudio, String> {
+        fn synthesize_fa(&mut self, text_fa: &str) -> Result<(u32, Vec<f32>), String> {
             let audio = self
                 .tts
                 .create(text_fa, self.speaker_id, self.speed)
                 .map_err(|e| format!("Piper in-process TTS failed: {e}"))?;
-            Ok(TtsAudio {
-                samples: audio.samples,
-                sample_rate: audio.sample_rate,
-            })
+            Ok((audio.sample_rate, audio.samples))
         }
     }
 }

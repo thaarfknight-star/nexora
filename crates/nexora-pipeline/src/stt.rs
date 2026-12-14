@@ -6,8 +6,6 @@
 //!   Unlicense): loads `ggml-base.en.bin` or `ggml-small.en.bin` (`ggerganov/whisper.cpp`, MIT)
 //!   once into RAM — zero HTTP server, zero `-ac 256`, zero child process per request.
 
-use crate::{SpeechSegment, SttEngine};
-
 /// Streaming prefix-commitment policy (Machacek et al., LocalAgreement-n).
 #[derive(Debug, Clone)]
 pub struct LocalAgreementPolicy {
@@ -102,6 +100,7 @@ impl LocalAgreementPolicy {
 #[cfg(feature = "stt-whisper")]
 pub mod whisper {
     use super::*;
+    use crate::{SpeechSegment, SttEngine};
     use std::path::Path;
     use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
