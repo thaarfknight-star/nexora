@@ -1,0 +1,12 @@
+[package]
+name = "nexora-pipeline"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Shared offline real-time audio/STT/MT/TTS pipeline and benchmark CLI for Nexora."
+
+[dependencies]
+crossbeam-channel = "0.5.17"
+hound = "3.5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
