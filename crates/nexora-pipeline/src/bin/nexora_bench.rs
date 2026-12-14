@@ -212,8 +212,8 @@ fn run_soak_30m_mode(
     let utterances = 360usize;
     let mut audio = Vec::with_capacity(utterances * 14_400);
     for _ in 0..utterances {
-        audio.extend(std::iter::repeat(0.25f32).take(6_400)); // 400 ms speech
-        audio.extend(std::iter::repeat(0.0f32).take(8_000)); // 500 ms silence
+        audio.extend(std::iter::repeat_n(0.25f32, 6_400)); // 400 ms speech
+        audio.extend(std::iter::repeat_n(0.0f32, 8_000)); // 500 ms silence
     }
 
     let vad = BoxedVad(build_vad(silero_path.as_ref())?);

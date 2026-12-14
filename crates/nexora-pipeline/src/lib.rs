@@ -4,9 +4,7 @@
 //!   bounded zero-drop FIFO threading, WAV loading, latency telemetry, and 100-sentence EN set.
 //! - Phase 2: In-process `RealNexoraMt` over `src-tauri/src/nexora_mt.rs`, adaptive
 //!   `HardwareProfile` (`Low` / `Balanced` / `High`), RSS tracking, and MT comparison report.
-//! - Phase 3: Anti-aliased windowed-sinc 16 kHz resampler (`resample`), `AdaptiveSpectralVad`
-//!   + optional `SileroVadOnnx` (`vad`), `LocalAgreementPolicy` + optional `WhisperInProcessStt`
-//!   (`stt`), punctuation/pause/clause-boundary `SentenceSegmenter` (`segmenter`), and `wer`.
+//! - Phase 3: Anti-aliased windowed-sinc 16 kHz resampler (`resample`), `AdaptiveSpectralVad`, `SileroVadOnnx`, `LocalAgreementPolicy`, `WhisperInProcessStt`, `SentenceSegmenter`, and `wer`.
 
 #[path = "../../../src-tauri/src/nexora_mt.rs"]
 pub mod nexora_mt;
@@ -751,8 +749,8 @@ mod tests {
     fn zero_drops_under_backpressure() {
         let mut audio = Vec::new();
         for _ in 0..20 {
-            audio.extend(std::iter::repeat(0.25f32).take(6_400)); // 400 ms speech
-            audio.extend(std::iter::repeat(0.0f32).take(8_000)); // 500 ms silence
+            audio.extend(std::iter::repeat_n(0.25f32, 6_400)); // 400 ms speech
+            audio.extend(std::iter::repeat_n(0.0f32, 8_000)); // 500 ms silence
         }
         let summary = run_audio_pipeline(
             &audio,

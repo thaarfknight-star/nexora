@@ -485,13 +485,13 @@ mod tests {
             assert!(s <= MAX_DUBBING_SPEED + 1e-6);
             last = s;
         }
-        assert!(last > 1.30 && last <= MAX_DUBBING_SPEED);
+        assert!((1.30..=MAX_DUBBING_SPEED).contains(&last));
 
         // Smoothly relaxes back toward 1.00x once queue drains
         for _ in 0..15 {
             last = ctrl.next_speed(0);
         }
-        assert!(last < 1.03 && last >= MIN_DUBBING_SPEED);
+        assert!((MIN_DUBBING_SPEED..1.03).contains(&last));
     }
 
     #[test]
@@ -524,8 +524,8 @@ mod tests {
     fn dubbing_worker_zero_drops_with_ducking_and_speedup() {
         let mut audio = Vec::with_capacity(60 * 14_400);
         for _ in 0..60 {
-            audio.extend(std::iter::repeat(0.25f32).take(6_400));
-            audio.extend(std::iter::repeat(0.0f32).take(8_000));
+            audio.extend(std::iter::repeat_n(0.25f32, 6_400));
+            audio.extend(std::iter::repeat_n(0.0f32, 8_000));
         }
 
         let (pipeline, sub_rx, dub_rx) = SharedPipeline::start(

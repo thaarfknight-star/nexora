@@ -462,8 +462,8 @@ mod tests {
         // 360 utterances = 1 sentence every 5 seconds over a full 30-minute gaming session.
         let mut audio = Vec::with_capacity(360 * 14_400);
         for _ in 0..360 {
-            audio.extend(std::iter::repeat(0.25f32).take(6_400)); // 400 ms speech
-            audio.extend(std::iter::repeat(0.0f32).take(8_000)); // 500 ms silence
+            audio.extend(std::iter::repeat_n(0.25f32, 6_400)); // 400 ms speech
+            audio.extend(std::iter::repeat_n(0.0f32, 8_000)); // 500 ms silence
         }
 
         let (pipeline, sub_rx, dub_rx) = SharedPipeline::start(
