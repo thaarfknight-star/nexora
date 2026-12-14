@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter};
 
 const CAPTURE_SAMPLE_RATE: usize = 16_000;
 const MIN_DUB_PCM_BYTES: usize = 16_000; // 0.5 s at 16 kHz mono 16-bit
-const MAX_DUB_PCM_BYTES: usize = 16_000 * 2 * 10; // 10 s phrase cap
+const MAX_DUB_PCM_BYTES: usize = 16_000 * 2 * 5; // 5 s phrase cap for responsive dubbing
 const SILENCE_FINALIZE_MS: u64 = 520;
 const MAX_TTS_QUEUE: usize = 2;
 
@@ -195,20 +195,115 @@ pub fn detect_speaker_gender(pcm_bytes: &[u8], prev: SpeakerGender) -> SpeakerGe
     }
 }
 
-/// Adjusts a standard 44-byte PCM WAV header's sample rate & byte rate by `factor`.
-pub fn scale_wav_header_pitch(wav_path: &Path, factor: f32) -> Result<(), String> {
-    let mut bytes = fs::read(wav_path).map_err(|e| format!("Failed reading WAV: {e}"))?;
+/// Parsed PCM WAV payload ready for WASAPI playback or DSP processing.
+#[derive(Debug, Clone)]
+struct ParsedPcmWav {
+    sample_rate: u32,
+    channels: u16,
+    bits_per_sample: u16,
+    pcm: Vec<u8>,
+}
+
+/// Parses a standard PCM WAV file by scanning RIFF subchunks (`fmt ` and `data`).
+fn parse_pcm_wav(bytes: &[u8]) -> Result<ParsedPcmWav, String> {
     if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err("Invalid PCM WAV header".to_string());
     }
-    let sr = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]);
-    let channels = u16::from_le_bytes([bytes[22], bytes[23]]) as u32;
-    let bits = u16::from_le_bytes([bytes[34], bytes[35]]) as u32;
-    let new_sr = ((sr as f32) * factor).round().clamp(8_000.0, 48_000.0) as u32;
-    let new_byte_rate = new_sr * channels * (bits / 8);
-    bytes[24..28].copy_from_slice(&new_sr.to_le_bytes());
-    bytes[28..32].copy_from_slice(&new_byte_rate.to_le_bytes());
-    fs::write(wav_path, bytes).map_err(|e| format!("Failed writing pitched WAV: {e}"))
+    let mut sample_rate: Option<u32> = None;
+    let mut channels: Option<u16> = None;
+    let mut bits_per_sample: Option<u16> = None;
+    let mut pcm: Option<Vec<u8>> = None;
+
+    let mut pos = 12usize;
+    while pos + 8 <= bytes.len() {
+        let tag = &bytes[pos..pos + 4];
+        let size = u32::from_le_bytes([
+            bytes[pos + 4],
+            bytes[pos + 5],
+            bytes[pos + 6],
+            bytes[pos + 7],
+        ]) as usize;
+        let data_start = pos + 8;
+        let data_end = data_start.saturating_add(size).min(bytes.len());
+        if tag == b"fmt " && data_end >= data_start + 16 {
+            let audio_fmt = u16::from_le_bytes([bytes[data_start], bytes[data_start + 1]]);
+            if audio_fmt != 1 {
+                return Err(format!(
+                    "Unsupported WAV audio format {audio_fmt} (expected PCM)"
+                ));
+            }
+            channels = Some(u16::from_le_bytes([
+                bytes[data_start + 2],
+                bytes[data_start + 3],
+            ]));
+            sample_rate = Some(u32::from_le_bytes([
+                bytes[data_start + 4],
+                bytes[data_start + 5],
+                bytes[data_start + 6],
+                bytes[data_start + 7],
+            ]));
+            bits_per_sample = Some(u16::from_le_bytes([
+                bytes[data_start + 14],
+                bytes[data_start + 15],
+            ]));
+        } else if tag == b"data" {
+            pcm = Some(bytes[data_start..data_end].to_vec());
+        }
+        // RIFF chunks are word-aligned (padded to even byte count).
+        let step = size + (size & 1);
+        pos = data_start.saturating_add(step);
+    }
+
+    let sample_rate = sample_rate.ok_or_else(|| "WAV missing fmt chunk".to_string())?;
+    let channels = channels.ok_or_else(|| "WAV missing channel count".to_string())?;
+    let bits_per_sample = bits_per_sample.ok_or_else(|| "WAV missing bit depth".to_string())?;
+    let pcm = pcm.ok_or_else(|| "WAV missing data chunk".to_string())?;
+    if sample_rate == 0 || channels == 0 || bits_per_sample == 0 {
+        return Err("Invalid WAV stream parameters".to_string());
+    }
+    Ok(ParsedPcmWav {
+        sample_rate,
+        channels,
+        bits_per_sample,
+        pcm,
+    })
+}
+
+/// Resamples 16-bit mono PCM in-place by `factor` while preserving the original
+/// standard WAV sample rate (e.g. 22050 Hz) so Windows audio playback never fails
+/// on non-standard header sample rates like 26460 Hz.
+pub fn scale_wav_header_pitch(wav_path: &Path, factor: f32) -> Result<(), String> {
+    let clamped = factor.clamp(0.65, 1.50);
+    if (clamped - 1.0).abs() < 0.01 {
+        return Ok(());
+    }
+    let bytes = fs::read(wav_path).map_err(|e| format!("Failed reading WAV: {e}"))?;
+    let wav = parse_pcm_wav(&bytes)?;
+    if wav.channels != 1 || wav.bits_per_sample != 16 {
+        return Ok(());
+    }
+    let src_samples: Vec<f32> = wav
+        .pcm
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c) as f32)
+        .collect();
+    if src_samples.len() < 2 {
+        return Ok(());
+    }
+    let out_len = ((src_samples.len() as f32) / clamped).round().max(1.0) as usize;
+    let mut out_pcm = Vec::with_capacity(out_len * 2);
+    for i in 0..out_len {
+        let src_pos = (i as f32) * clamped;
+        let idx = (src_pos as usize).min(src_samples.len() - 1);
+        let next = (idx + 1).min(src_samples.len() - 1);
+        let frac = (src_pos - idx as f32).clamp(0.0, 1.0);
+        let val = src_samples[idx] + (src_samples[next] - src_samples[idx]) * frac;
+        let q = val.round().clamp(i16::MIN as f32, i16::MAX as f32) as i16;
+        out_pcm.extend_from_slice(&q.to_le_bytes());
+    }
+    write_pcm16_wav(wav_path, &out_pcm, wav.sample_rate)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -572,6 +667,50 @@ fn find_piper_binary(dir: &Path) -> Option<PathBuf> {
     None
 }
 
+/// Resolves the requested voice ID to an installed Piper voice spec.
+/// For voice clone slots (`clone_male` / `clone_female`) or when the requested
+/// voice isn't installed, falls back to the first installed Persian voice.
+fn resolve_installed_voice_spec(
+    dir: &Path,
+    requested_id: &str,
+) -> Option<&'static NexoraVoiceSpec> {
+    if !requested_id.eq_ignore_ascii_case("clone_male")
+        && !requested_id.eq_ignore_ascii_case("clone_female")
+    {
+        let exact = voice_spec(requested_id);
+        if dir.join(exact.onnx_filename).is_file() && dir.join(exact.json_filename).is_file() {
+            return Some(exact);
+        }
+    }
+    PERSIAN_VOICES
+        .iter()
+        .find(|v| dir.join(v.onnx_filename).is_file() && dir.join(v.json_filename).is_file())
+}
+
+/// Finds the active Whisper GGML model, falling back to any installed model in
+/// `WHISPER_MODELS` if `preferred` isn't on disk yet.
+fn find_installed_whisper_model(wdir: &Path, preferred: &str) -> Option<PathBuf> {
+    let pref = wdir.join(preferred);
+    if pref.is_file() {
+        return Some(pref);
+    }
+    for m in crate::translator::WHISPER_MODELS {
+        let cand = wdir.join(m.filename);
+        if cand.is_file() {
+            return Some(cand);
+        }
+    }
+    None
+}
+
+fn set_dubbing_error(app: &AppHandle, err: String) {
+    {
+        let mut prefs = DUB_PREFS.lock().unwrap_or_else(|e| e.into_inner());
+        prefs.last_error = Some(err);
+    }
+    emit_status_changed(app, &build_status(app));
+}
+
 fn build_status(app: &AppHandle) -> DubbingStatus {
     let dir = voice_dir(app);
     let prefs = DUB_PREFS.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -586,7 +725,9 @@ fn build_status(app: &AppHandle) -> DubbingStatus {
     let any_voice_installed = !installed_voices.is_empty();
     let whisper_ready = {
         let t_dir = crate::translator::engine_dir(app);
+        let settings = crate::settings::load(app);
         crate::translator::find_whisper_binary(&t_dir).is_some()
+            && find_installed_whisper_model(&t_dir, &settings.whisper_model).is_some()
     };
     DubbingStatus {
         piper_installed,
@@ -819,24 +960,131 @@ mod win_audio {
         }
     }
 
-    pub fn play_wav_blocking(wav_path: &Path) -> Result<(), String> {
-        let mut wide: Vec<u16> = wav_path
-            .as_os_str()
-            .to_string_lossy()
-            .encode_utf16()
-            .collect();
-        wide.push(0);
-        let ok = unsafe {
-            PlaySoundW(
-                PCWSTR(wide.as_ptr()),
-                None,
-                SND_FILENAME | SND_SYNC | SND_NODEFAULT,
-            )
+    fn play_wav_wasapi(wav_path: &Path) -> Result<(), String> {
+        use wasapi::{
+            initialize_mta, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat,
         };
-        if ok.as_bool() {
-            Ok(())
-        } else {
-            Err("Windows PlaySoundW failed".to_string())
+
+        let bytes = std::fs::read(wav_path).map_err(|e| format!("Failed reading WAV: {e}"))?;
+        let wav = super::parse_pcm_wav(&bytes)?;
+        if wav.pcm.is_empty() {
+            return Ok(());
+        }
+
+        let _ = initialize_mta();
+        let enumerator =
+            DeviceEnumerator::new().map_err(|e| format!("WASAPI enumerator error: {e}"))?;
+        let device = enumerator
+            .get_default_device(Direction::Render)
+            .map_err(|e| format!("No default playback device: {e}"))?;
+        let mut audio_client = device
+            .get_iaudioclient()
+            .map_err(|e| format!("Failed opening playback audio client: {e}"))?;
+
+        let desired_format = WaveFormat::new(
+            wav.bits_per_sample as usize,
+            wav.bits_per_sample as usize,
+            SampleType::Int,
+            wav.sample_rate as usize,
+            wav.channels as usize,
+            None,
+        );
+        let (def_time, _min_time) = audio_client
+            .get_device_period()
+            .unwrap_or((100_000, 100_000));
+        let mode = StreamMode::EventsShared {
+            autoconvert: true,
+            buffer_duration_hns: def_time,
+        };
+        audio_client
+            .initialize_client(&desired_format, Direction::Render, mode, None)
+            .map_err(|e| format!("Failed initializing WASAPI playback stream: {e}"))?;
+
+        let h_event = audio_client
+            .set_get_eventhandle()
+            .map_err(|e| format!("Failed getting WASAPI playback event handle: {e}"))?;
+        let render_client = audio_client
+            .get_audiorenderclient()
+            .map_err(|e| format!("Failed getting WASAPI render client: {e}"))?;
+
+        let block_align = (wav.channels as usize) * ((wav.bits_per_sample as usize) / 8);
+        if block_align == 0 {
+            return Err("Invalid WAV block align".to_string());
+        }
+        let mut offset = 0usize;
+        let total = (wav.pcm.len() / block_align) * block_align;
+
+        let initial_frames = audio_client
+            .get_available_space_in_frames()
+            .map_err(|e| format!("WASAPI buffer query failed: {e}"))?
+            as usize;
+        if initial_frames > 0 {
+            let chunk_bytes = initial_frames * block_align;
+            let mut buf = vec![0u8; chunk_bytes];
+            let copy_len = (total - offset).min(chunk_bytes);
+            buf[..copy_len].copy_from_slice(&wav.pcm[offset..offset + copy_len]);
+            offset += copy_len;
+            render_client
+                .write_to_device(&buf, None)
+                .map_err(|e| format!("WASAPI initial write failed: {e}"))?;
+        }
+
+        audio_client
+            .start_stream()
+            .map_err(|e| format!("Failed starting WASAPI playback stream: {e}"))?;
+
+        let mut trailing_flushes = 0u8;
+        while trailing_flushes < 2 {
+            if h_event.wait_for_event(1000).is_err() {
+                break;
+            }
+            let avail = audio_client.get_available_space_in_frames().unwrap_or(0) as usize;
+            if avail == 0 {
+                continue;
+            }
+            let chunk_bytes = avail * block_align;
+            let mut buf = vec![0u8; chunk_bytes];
+            if offset < total {
+                let copy_len = (total - offset).min(chunk_bytes);
+                buf[..copy_len].copy_from_slice(&wav.pcm[offset..offset + copy_len]);
+                offset += copy_len;
+            } else {
+                trailing_flushes += 1;
+            }
+            if render_client.write_to_device(&buf, None).is_err() {
+                break;
+            }
+        }
+
+        let _ = audio_client.stop_stream();
+        Ok(())
+    }
+
+    pub fn play_wav_blocking(wav_path: &Path) -> Result<(), String> {
+        match play_wav_wasapi(wav_path) {
+            Ok(()) => Ok(()),
+            Err(wasapi_err) => {
+                let mut wide: Vec<u16> = wav_path
+                    .as_os_str()
+                    .to_string_lossy()
+                    .encode_utf16()
+                    .collect();
+                wide.push(0);
+                let ok = unsafe {
+                    PlaySoundW(
+                        PCWSTR(wide.as_ptr()),
+                        None,
+                        SND_FILENAME | SND_SYNC | SND_NODEFAULT,
+                    )
+                };
+                if ok.as_bool() {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "Audio playback failed (WASAPI: {wasapi_err}; PlaySoundW returned false)"
+                    ))
+                }
+            }
         }
     }
 }
@@ -914,9 +1162,11 @@ fn run_dubbing_pipeline(
                 let mut client = device
                     .get_iaudioclient()
                     .map_err(|e| format!("Failed opening render audio client: {e}"))?;
+                let (_def_time, min_time) =
+                    client.get_device_period().unwrap_or((100_000, 100_000));
                 let mode = StreamMode::EventsShared {
                     autoconvert: true,
-                    buffer_duration_hns: 0,
+                    buffer_duration_hns: min_time,
                 };
                 client
                     .initialize_client(&desired_format, Direction::Capture, mode, None)
@@ -1078,6 +1328,7 @@ fn run_dubbing_pipeline(
     let cli_bin = crate::translator::find_whisper_binary(&whisper_dir)
         .ok_or_else(|| "Whisper CLI binary missing".to_string())?;
     let wav_in = voice_dir(&app).join("_nexora_dub_in.wav");
+    let app_stt = app.clone();
     let stt_handle = std::thread::spawn(move || {
         let threads = std::thread::available_parallelism()
             .map(|n| n.get().clamp(2, 6))
@@ -1141,7 +1392,7 @@ fn run_dubbing_pipeline(
                 en_trim.to_string()
             } else {
                 let ctx_vec: Vec<String> = rolling_ctx.iter().cloned().collect();
-                match crate::translator::translate_with_provider(
+                let primary_res = crate::translator::translate_with_provider(
                     provider_id,
                     api_key.as_deref(),
                     Some(local_model_path.as_path()),
@@ -1149,7 +1400,29 @@ fn run_dubbing_pipeline(
                     "en",
                     "fa",
                     &ctx_vec,
-                ) {
+                );
+                let final_res = match primary_res {
+                    Ok(tr) if !tr.trim().is_empty() => Ok(tr),
+                    Err(primary_err)
+                        if provider_id
+                            != crate::translate_provider::TranslateProviderId::GoogleFree =>
+                    {
+                        match crate::translator::translate_with_provider(
+                            crate::translate_provider::TranslateProviderId::GoogleFree,
+                            None,
+                            None,
+                            en_trim,
+                            "en",
+                            "fa",
+                            &ctx_vec,
+                        ) {
+                            Ok(tr) if !tr.trim().is_empty() => Ok(tr),
+                            _ => Err(primary_err),
+                        }
+                    }
+                    other => other,
+                };
+                match final_res {
                     Ok(tr) if !tr.trim().is_empty() => {
                         if rolling_ctx.len() >= 3 {
                             rolling_ctx.pop_front();
@@ -1157,7 +1430,11 @@ fn run_dubbing_pipeline(
                         rolling_ctx.push_back(en_trim.to_string());
                         tr
                     }
-                    _ => continue,
+                    Err(err) => {
+                        set_dubbing_error(&app_stt, format!("Translation failed: {err:?}"));
+                        continue;
+                    }
+                    Ok(_) => continue,
                 }
             };
 
@@ -1393,9 +1670,9 @@ pub async fn download_dubbing_engine(
         let mut prefs = DUB_PREFS.lock().unwrap_or_else(|e| e.into_inner());
         prefs.last_error = res.as_ref().err().cloned();
     }
-    res?;
     let st = build_status(&app);
     emit_status_changed(&app, &st);
+    res?;
     Ok(st)
 }
 
@@ -1445,7 +1722,7 @@ pub fn start_live_dubbing(
     let mode = capture_mode
         .unwrap_or_else(|| "system".to_string())
         .to_ascii_lowercase();
-    let spec = voice_spec(voice_id.as_deref().unwrap_or("fa_IR-amir-medium"));
+    let req_vid = voice_id.as_deref().unwrap_or("fa_IR-amir-medium");
     let duck = duck_percent.unwrap_or(25).clamp(5, 100);
     let rate = speech_rate_pct.unwrap_or(105).clamp(70, 150);
     let auto_gender = auto_gender_voice.unwrap_or(true);
@@ -1454,37 +1731,53 @@ pub fn start_live_dubbing(
     let vdir = voice_dir(&app);
     let Some(piper_bin) = find_piper_binary(&vdir) else {
         DUB_RUNNING.store(false, Ordering::SeqCst);
-        return Err("Nexora-Voice v1 engine is not downloaded yet.".to_string());
+        let msg = "Nexora-Voice engine is not downloaded yet.".to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
+    };
+    let Some(spec) = resolve_installed_voice_spec(&vdir, req_vid) else {
+        DUB_RUNNING.store(false, Ordering::SeqCst);
+        let msg = "Selected Persian voice model is not downloaded yet.".to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
     };
     let voice_onnx = vdir.join(spec.onnx_filename);
     let voice_json = vdir.join(spec.json_filename);
-    if !voice_onnx.is_file() || !voice_json.is_file() {
-        DUB_RUNNING.store(false, Ordering::SeqCst);
-        return Err("Selected Persian voice model is not downloaded yet.".to_string());
-    }
 
     let wdir = crate::translator::engine_dir(&app);
-    let settings = crate::settings::load(&app);
-    let wmodel = wdir.join(&settings.whisper_model);
-    if !wmodel.is_file() {
+    if crate::translator::find_whisper_binary(&wdir).is_none() {
         DUB_RUNNING.store(false, Ordering::SeqCst);
-        return Err(
-            "Whisper speech model is required for live dubbing. Download it in Engines first."
-                .to_string(),
-        );
+        let msg =
+            "Whisper speech engine is required for live dubbing. Download it in Engines first."
+                .to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
     }
+    let settings = crate::settings::load(&app);
+    let Some(wmodel) = find_installed_whisper_model(&wdir, &settings.whisper_model) else {
+        DUB_RUNNING.store(false, Ordering::SeqCst);
+        let msg =
+            "Whisper speech model is required for live dubbing. Download it in Engines first."
+                .to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
+    };
 
     let prov_str = translate_provider.unwrap_or_else(|| settings.translate_provider.clone());
     let parsed_prov = crate::translate_provider::TranslateProviderId::parse_id(&prov_str);
-    let prov_id = if parsed_prov == crate::translate_provider::TranslateProviderId::None {
-        let local_mt = wdir.join(crate::translate_provider::LOCAL_TRANSLATE_MODEL_FILENAME);
-        if local_mt.is_file() {
-            crate::translate_provider::TranslateProviderId::Local
-        } else {
+    let local_mt = wdir.join(crate::translate_provider::LOCAL_TRANSLATE_MODEL_FILENAME);
+    let prov_id = match parsed_prov {
+        crate::translate_provider::TranslateProviderId::None => {
+            if local_mt.is_file() {
+                crate::translate_provider::TranslateProviderId::Local
+            } else {
+                crate::translate_provider::TranslateProviderId::GoogleFree
+            }
+        }
+        crate::translate_provider::TranslateProviderId::Local if !local_mt.is_file() => {
             crate::translate_provider::TranslateProviderId::GoogleFree
         }
-    } else {
-        parsed_prov
+        other => other,
     };
 
     {
@@ -1587,19 +1880,23 @@ pub async fn test_dubbing_voice(
     } else {
         None
     };
-    let spec = voice_spec(req_vid);
     let rate = speech_rate_pct.unwrap_or(105);
     let vdir = voice_dir(&app);
-    let piper_bin = find_piper_binary(&vdir)
-        .ok_or_else(|| "Nexora-Voice engine is not downloaded yet.".to_string())?;
+    let Some(piper_bin) = find_piper_binary(&vdir) else {
+        let msg = "Nexora-Voice engine is not downloaded yet.".to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
+    };
+    let Some(spec) = resolve_installed_voice_spec(&vdir, req_vid) else {
+        let msg = "Selected Persian voice model is not downloaded yet.".to_string();
+        set_dubbing_error(&app, msg.clone());
+        return Err(msg);
+    };
     let onnx = vdir.join(spec.onnx_filename);
     let json = vdir.join(spec.json_filename);
-    if !onnx.is_file() || !json.is_file() {
-        return Err("Selected Persian voice model is not downloaded yet.".to_string());
-    }
     let wav = vdir.join("_nexora_dub_test.wav");
 
-    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+    let res = tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         let (eff_rate, pitch_opt) = if let Some(ref prof) = clone_prof {
             let pf = (prof.target_f0_hz / 124.0).clamp(0.78, 1.38);
             (
@@ -1620,7 +1917,20 @@ pub async fn test_dubbing_voice(
         Ok(prepare_persian_tts_text(&sample))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+
+    match &res {
+        Ok(_) => {
+            let mut prefs = DUB_PREFS.lock().unwrap_or_else(|e| e.into_inner());
+            prefs.last_error = None;
+            drop(prefs);
+            emit_status_changed(&app, &build_status(&app));
+        }
+        Err(err) => {
+            set_dubbing_error(&app, err.clone());
+        }
+    }
+    res
 }
 
 #[tauri::command]
@@ -1787,5 +2097,22 @@ mod tests {
         let fp = extract_voice_profile(&female_pcm, "female").expect("female profile");
         assert_eq!(fp.slot, "female");
         assert!(fp.target_f0_hz > 195.0 && fp.target_f0_hz < 235.0);
+    }
+
+    #[test]
+    fn scale_wav_header_pitch_preserves_standard_sample_rate() {
+        let dir = std::env::temp_dir().join("nexora_wav_pitch_test");
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("pitch.wav");
+        let pcm = synth_tone_pcm16(120.0, None, 0.25);
+        write_pcm16_wav(&path, &pcm, 22_050).expect("write wav");
+        scale_wav_header_pitch(&path, 1.20).expect("pitch shift");
+        let raw = fs::read(&path).expect("read wav");
+        let parsed = parse_pcm_wav(&raw).expect("parse wav");
+        assert_eq!(parsed.sample_rate, 22_050);
+        assert_eq!(parsed.channels, 1);
+        assert_eq!(parsed.bits_per_sample, 16);
+        assert!(parsed.pcm.len() < pcm.len());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

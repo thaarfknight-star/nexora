@@ -1334,10 +1334,19 @@ function IslandApp() {
         const savedRate = Number(window.localStorage.getItem("nexora-dubbing-rate") || st.speech_rate_pct || 100);
         const savedAutoGender = window.localStorage.getItem("nexora-dubbing-auto-gender") === "1" || st.auto_gender_voice;
         const savedFemaleVoice = window.localStorage.getItem("nexora-dubbing-female-voice") || st.female_voice_id || "auto_female";
-        const savedMode = window.localStorage.getItem("nexora-dubbing-capture-mode") || st.capture_mode || "system";
-        const savedPidRaw = window.localStorage.getItem("nexora-dubbing-target-pid");
+        const savedMode =
+          window.localStorage.getItem("nexora-translate-capture-mode") ||
+          window.localStorage.getItem("nexora-dubbing-capture-mode") ||
+          st.capture_mode ||
+          "system";
+        const savedPidRaw =
+          window.localStorage.getItem("nexora-translate-target-pid") ||
+          window.localStorage.getItem("nexora-dubbing-target-pid");
         const savedPid = savedPidRaw ? Number(savedPidRaw) : st.target_pid;
-        const savedAppName = window.localStorage.getItem("nexora-dubbing-target-app") || st.target_app_name;
+        const savedAppName =
+          window.localStorage.getItem("nexora-translate-target-app") ||
+          window.localStorage.getItem("nexora-dubbing-target-app") ||
+          st.target_app_name;
         invoke<DubbingStatus>("start_live_dubbing", {
           voiceId: savedVoice,
           duckPercent: savedDuck,
@@ -1349,7 +1358,7 @@ function IslandApp() {
           targetAppName: savedMode === "app" ? savedAppName : null,
         })
           .then(setIslandDubbingStatus)
-          .catch(() => {});
+          .catch(() => openSettings());
       })
       .catch(() => openSettings());
   };
@@ -5242,7 +5251,9 @@ function SettingsView() {
                           setDubbingStatus(st);
                           setDubVoiceId("clone_male");
                         })
-                        .catch(() => {})
+                        .catch((err) => {
+                          setDubbingStatus((prev) => prev ? { ...prev, last_error: String(err) } : prev);
+                        })
                         .finally(() => setRecordingCloneSlot(null));
                     }}
                   >
@@ -5260,7 +5271,11 @@ function SettingsView() {
                         invoke<string>("test_dubbing_voice", {
                           voiceId: "clone_male",
                           speechRatePct: dubRatePct,
-                        }).finally(() => setDubTesting(false));
+                        })
+                          .catch((err) => {
+                            setDubbingStatus((prev) => prev ? { ...prev, last_error: String(err) } : prev);
+                          })
+                          .finally(() => setDubTesting(false));
                       }}
                     >
                       {t(language, "testDubbingBtn")}
@@ -5305,7 +5320,9 @@ function SettingsView() {
                           setDubbingStatus(st);
                           setDubFemaleVoiceId("clone_female");
                         })
-                        .catch(() => {})
+                        .catch((err) => {
+                          setDubbingStatus((prev) => prev ? { ...prev, last_error: String(err) } : prev);
+                        })
                         .finally(() => setRecordingCloneSlot(null));
                     }}
                   >
@@ -5323,7 +5340,11 @@ function SettingsView() {
                         invoke<string>("test_dubbing_voice", {
                           voiceId: "clone_female",
                           speechRatePct: dubRatePct,
-                        }).finally(() => setDubTesting(false));
+                        })
+                          .catch((err) => {
+                            setDubbingStatus((prev) => prev ? { ...prev, last_error: String(err) } : prev);
+                          })
+                          .finally(() => setDubTesting(false));
                       }}
                     >
                       {t(language, "testDubbingBtn")}
@@ -5357,7 +5378,11 @@ function SettingsView() {
                       setDubbingProgress({ percent: 2, stage: "Starting..." });
                       invoke<DubbingStatus>("download_dubbing_engine", { voiceId: dubVoiceId })
                         .then(setDubbingStatus)
-                        .catch(() => {});
+                        .catch((err) => {
+                          setDubbingStatus((prev) =>
+                            prev ? { ...prev, downloading: false, last_error: String(err) } : prev
+                          );
+                        });
                     }}
                   >
                     {t(language, "downloadDubbingBtn")}
@@ -5374,6 +5399,11 @@ function SettingsView() {
                             voiceId: dubVoiceId,
                             speechRatePct: dubRatePct,
                           })
+                            .catch((err) => {
+                              setDubbingStatus((prev) =>
+                                prev ? { ...prev, last_error: String(err) } : prev
+                              );
+                            })
                             .finally(() => setDubTesting(false));
                         }}
                       >
@@ -5400,7 +5430,11 @@ function SettingsView() {
                               translateProvider: settings?.translate_provider ?? "local",
                             })
                               .then(setDubbingStatus)
-                              .catch(() => {});
+                              .catch((err) => {
+                                setDubbingStatus((prev) =>
+                                  prev ? { ...prev, running: false, last_error: String(err) } : prev
+                                );
+                              });
                           }
                         }}
                       >

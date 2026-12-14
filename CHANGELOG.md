@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1] - 2026-12-14
+
+### Nexora-Voice Live Dubbing Reliability Fixes
+- **Native WASAPI Multimedia Playback**: Replaced legacy `PlaySoundW` primary playback with direct **WASAPI `Direction::Render`** (`EventsShared` + `autoconvert`) on the default multimedia output device (keeping `PlaySoundW` as fallback), so live dubbing works reliably even when Windows System Sounds are muted, across high-sample-rate DACs/headsets, and under Nexora's own audio session (never ducked or re-captured).
+- **Standard-Rate PCM Pitch Resampling**: Replaced WAV header sample-rate mutation (`scale_wav_header_pitch`) with true linear-interpolation 16-bit PCM resampling at the original `22050 Hz` sample rate, preventing playback failures when auto-gender female voicing or voice cloning triggers.
+- **No More Silent Translation/Startup Failures**: Added automatic `GoogleFree` fallback when `Local` translation is active before `nexora-mt-en-fa-v4.nxmt` is downloaded, automatic discovery of any installed Whisper model / Persian voice (including for voice clones), faster 5-second max phrase buffering, and visible UI error reporting across Download, Test Voice, Start Dubbing, and Dynamic Island quick-toggle.
+
 ## [2.3.0] - 2026-12-14
 
 ### Nexora-MT v4 Offline Translator (`.nxmt` v3: Deep-Encoder + RoPE + GQA)
