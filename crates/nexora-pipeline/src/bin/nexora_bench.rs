@@ -1,4 +1,4 @@
-//! Phase 1-4 Benchmark CLI (`nexora_bench`).
+//! Phase 1-5 Benchmark CLI (`nexora_bench`).
 //!
 //! Usage:
 //!   --generate-sample-wav <path.wav>
@@ -10,6 +10,7 @@
 
 use nexora_pipeline::shared_pipeline::{PcmSliceSource, SharedPipeline, SharedPipelineConfig};
 use nexora_pipeline::subtitles::SubtitleOverlayState;
+use nexora_pipeline::tts::{DubbingConfig, DubbingWorker, MockDuckingController, NullAudioSink};
 use nexora_pipeline::vad::{AdaptiveSpectralVad, VadConfig};
 use nexora_pipeline::wer::{load_wer_manifest, word_error_rate};
 use nexora_pipeline::{
@@ -28,7 +29,7 @@ use std::time::Instant;
 
 fn print_usage() {
     eprintln!(
-        "nexora_bench — Offline pipeline benchmark CLI (Phases 1-4)\n\
+        "nexora_bench — Offline pipeline benchmark CLI (Phases 1-5)\n\
          \n\
          OPTIONS:\n\
            --wav <path.wav> [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
@@ -42,7 +43,7 @@ fn print_usage() {
            --wer-manifest <manifest.jsonl> [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
                Measure VAD + STT WER (%) and p50/p95 latency across labeled WAV clips\n\
            --soak-30m [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
-               Run a 360-utterance simulated 30-minute soak test through SharedPipeline + SubtitleOverlayState\n\
+               Run a 360-utterance simulated 30-minute soak test through SharedPipeline + Subtitles + DubbingWorker\n\
            --help\n\
                Show this help message"
     );
@@ -242,37 +243,45 @@ fn run_soak_30m_mode(
         (latencies, max_visible)
     });
 
-    let dub_thread = thread::spawn(move || {
-        let mut count = 0u64;
-        for _job in dub_rx {
-            count += 1;
-        }
-        count
-    });
+    let dub_worker = DubbingWorker::start(
+        dub_rx,
+        MockTtsEngine,
+        MockDuckingController::default(),
+        NullAudioSink::default(),
+        DubbingConfig::default(),
+    );
 
     let metrics = pipeline.join()?;
     let (sub_latencies, max_visible) = sub_thread
         .join()
         .map_err(|_| "Subtitle consumer panicked".to_string())?;
-    let dub_count = dub_thread
-        .join()
-        .map_err(|_| "Dubbing consumer panicked".to_string())?;
+    let dub_metrics = dub_worker.join()?;
     let wall_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let rss_end = current_process_rss_mb();
     let st = compute_stats(&sub_latencies);
 
-    println!("=== Phase 4 Shared Pipeline 30-Minute Simulated Soak ===");
+    println!("=== Phase 4+5 Shared Pipeline 30-Minute Simulated Soak ===");
     println!(
-        "Utterances finalized: {} | Subtitles: {} (dropped: {}) | Dubbing jobs: {} (dropped: {})",
+        "Utterances finalized: {} | Subtitles: {} (dropped: {}) | Dubbing: {} (dropped: {})",
         metrics.sentences_finalized,
         metrics.subtitles_delivered,
         metrics.dropped_subtitles,
-        dub_count,
-        metrics.dropped_dubbing_jobs
+        dub_metrics.jobs_completed,
+        metrics.dropped_dubbing_jobs + dub_metrics.jobs_dropped
     );
     println!(
-        "Subtitle latency: p50={:.2}ms | p95={:.2}ms | max={:.2}ms (target <= 1500 ms)",
+        "Subtitle End  p50={:.2}ms | p95={:.2}ms | max={:.2}ms (target <= 1500 ms)",
         st.p50_ms, st.p95_ms, st.max_ms
+    );
+    println!(
+        "Dubbing Start p50={:.2}ms | p95={:.2}ms | max={:.2}ms (target <= 2500 ms)",
+        dub_metrics.dubbing_start_latency.p50_ms,
+        dub_metrics.dubbing_start_latency.p95_ms,
+        dub_metrics.dubbing_start_latency.max_ms
+    );
+    println!(
+        "Backlog max queue: {} | max speed applied: {:.2}x (cap <= 1.35x)",
+        dub_metrics.max_queue_depth, dub_metrics.max_speed_applied
     );
     println!(
         "Overlay max visible lines: {} | Wall time: {:.1}ms | RSS: {:.1} MB -> {:.1} MB",

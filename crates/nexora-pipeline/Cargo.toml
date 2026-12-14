@@ -11,8 +11,12 @@ default = []
 vad-silero = ["dep:ort"]
 # Enable in-process whisper.cpp STT (`whisper-rs`, Unlicense; requires CMake + LLVM/Clang on Windows).
 stt-whisper = ["dep:whisper-rs"]
+# Enable in-process Persian Piper VITS TTS (`sherpa-rs`, MIT; wraps sherpa-onnx, Apache-2.0).
+tts-sherpa = ["dep:sherpa-rs"]
 # Enable Windows WASAPI loopback capture excluding own process (`wasapi`, MIT).
 wasapi-capture = ["dep:wasapi"]
+# Enable Windows WASAPI render playback (`wasapi`, MIT).
+wasapi-playback = ["dep:wasapi"]
 
 [dependencies]
 crossbeam-channel = "0.5.17"
@@ -22,6 +26,7 @@ serde_json = "1"
 sysinfo = "0.32"
 ort = { version = "2.0.0-rc.15", optional = true }
 whisper-rs = { version = "0.16.0", optional = true }
+sherpa-rs = { version = "0.6.8", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 wasapi = { version = "0.27", optional = true }

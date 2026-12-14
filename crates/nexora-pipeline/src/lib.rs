@@ -11,12 +11,16 @@
 #[path = "../../../src-tauri/src/nexora_mt.rs"]
 pub mod nexora_mt;
 
+#[path = "../../../src-tauri/src/persian_g2p.rs"]
+pub mod persian_g2p;
+
 pub mod resample;
 pub mod segmenter;
-pub mod stt;
-pub mod vad;
 pub mod shared_pipeline;
+pub mod stt;
 pub mod subtitles;
+pub mod tts;
+pub mod vad;
 pub mod wer;
 
 use crate::segmenter::{SegmenterConfig, SentenceSegmenter};
