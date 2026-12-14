@@ -5,9 +5,18 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Shared offline real-time audio/STT/MT/TTS pipeline and benchmark CLI for Nexora."
 
+[features]
+default = []
+# Enable in-process Silero VAD v5 via ONNX Runtime (`ort`, MIT OR Apache-2.0).
+vad-silero = ["dep:ort"]
+# Enable in-process whisper.cpp STT (`whisper-rs`, Unlicense; requires CMake + LLVM/Clang on Windows).
+stt-whisper = ["dep:whisper-rs"]
+
 [dependencies]
 crossbeam-channel = "0.5.17"
 hound = "3.5.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "0.32"
+ort = { version = "2.0.0-rc.15", optional = true }
+whisper-rs = { version = "0.16.0", optional = true }

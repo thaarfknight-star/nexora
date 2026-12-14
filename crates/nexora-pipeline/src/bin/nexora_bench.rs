@@ -1,16 +1,19 @@
-//! Phase 1 & Phase 2 Benchmark CLI (`nexora_bench`).
+//! Phase 1-3 Benchmark CLI (`nexora_bench`).
 //!
 //! Usage:
-//!   cargo run -p nexora-pipeline --bin nexora_bench -- --generate-sample-wav sample.wav
-//!   cargo run -p nexora-pipeline --bin nexora_bench -- --wav sample.wav [--nxmt model.nxmt]
-//!   cargo run -p nexora-pipeline --bin nexora_bench -- --eval-set crates/nexora-pipeline/benchmarks/en_100_test_set.jsonl [--nxmt model.nxmt] [--out results.jsonl]
-//!   cargo run -p nexora-pipeline --bin nexora_bench -- --compare current.jsonl teacher.jsonl pilot.jsonl --out mt_comparison.md
+//!   --generate-sample-wav <path.wav>
+//!   --wav <path.wav> [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero_vad.onnx>]
+//!   --eval-set <path.jsonl> [--nxmt <model.nxmt>] [--out <results.jsonl>]
+//!   --compare <current.jsonl> <teacher.jsonl> <pilot.jsonl> --out <report.md>
+//!   --wer-manifest <manifest.jsonl> [--whisper-model <ggml.bin>] [--silero-vad <silero_vad.onnx>]
 
+use nexora_pipeline::vad::{AdaptiveSpectralVad, VadConfig};
+use nexora_pipeline::wer::{load_wer_manifest, word_error_rate};
 use nexora_pipeline::{
     compute_stats, current_process_rss_mb, load_eval_set, load_wav_16k_mono, nexora_mt,
-    run_audio_pipeline, write_comparison_markdown, write_sample_wav, EnergyVadStub, MachineInfo,
-    MockMtEngine, MockSttEngine, MockTtsEngine, MtEngine, MtEvalRow, RealNexoraMt,
-    DEFAULT_CHANNEL_CAPACITY,
+    run_audio_pipeline, write_comparison_markdown, write_sample_wav, AudioChunk, MachineInfo,
+    MockMtEngine, MockSttEngine, MockTtsEngine, MtEngine, MtEvalRow, RealNexoraMt, SttEngine,
+    VadEngine, DEFAULT_CHANNEL_CAPACITY, TARGET_SAMPLE_RATE,
 };
 use std::env;
 use std::fs::File;
@@ -21,17 +24,19 @@ use std::time::Instant;
 
 fn print_usage() {
     eprintln!(
-        "nexora_bench — Offline pipeline & MT benchmark CLI (Phase 1 + Phase 2)\n\
+        "nexora_bench — Offline pipeline benchmark CLI (Phases 1-3)\n\
          \n\
          OPTIONS:\n\
-           --wav <path.wav> [--nxmt <model.nxmt>]\n\
-               Run WAV through VAD -> STT -> MT -> TTS and print per-stage latency\n\
+           --wav <path.wav> [--nxmt <model.nxmt>] [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
+               Run WAV through VAD -> STT -> Segmenter -> MT -> TTS and print latency\n\
            --generate-sample-wav <path.wav>\n\
                Generate a 16 kHz mono synthetic test WAV (5 utterances)\n\
            --eval-set <path.jsonl> [--nxmt <model.nxmt>] [--out <results.jsonl>]\n\
-               Benchmark MT engine over the 100-sentence English test set (latency, RAM, samples)\n\
+               Benchmark MT engine over the 100-sentence English test set\n\
            --compare <current.jsonl> <teacher.jsonl> <pilot.jsonl> --out <report.md>\n\
-               Generate side-by-side Markdown quality & latency comparison table\n\
+               Generate side-by-side Markdown comparison table\n\
+           --wer-manifest <manifest.jsonl> [--whisper-model <ggml.bin>] [--silero-vad <silero.onnx>]\n\
+               Measure VAD + STT WER (%) and p50/p95 latency across labeled WAV clips\n\
            --help\n\
                Show this help message"
     );
@@ -58,35 +63,82 @@ fn find_flag(args: &[String], flag: &str) -> Option<PathBuf> {
         .map(|w| PathBuf::from(&w[1]))
 }
 
-fn run_wav_mode(path: PathBuf, nxmt_path: Option<PathBuf>) -> Result<(), String> {
-    print_machine_banner();
+fn build_vad(silero_path: Option<&PathBuf>) -> Result<Box<dyn VadEngine>, String> {
+    #[cfg(feature = "vad-silero")]
+    if let Some(p) = silero_path {
+        let v = nexora_pipeline::vad::silero::SileroVadOnnx::from_file(p, VadConfig::default())?;
+        return Ok(Box::new(v));
+    }
+    #[cfg(not(feature = "vad-silero"))]
+    if silero_path.is_some() {
+        return Err("Rebuild with `--features vad-silero` to use --silero-vad".to_string());
+    }
+    Ok(Box::new(AdaptiveSpectralVad::new(VadConfig::default())))
+}
+
+fn build_stt(
+    whisper_path: Option<&PathBuf>,
+    threads: usize,
+) -> Result<Box<dyn SttEngine>, String> {
+    #[cfg(feature = "stt-whisper")]
+    if let Some(p) = whisper_path {
+        let s = nexora_pipeline::stt::whisper::WhisperInProcessStt::from_file(p, threads)?;
+        return Ok(Box::new(s));
+    }
+    #[cfg(not(feature = "stt-whisper"))]
+    if whisper_path.is_some() {
+        let _ = threads;
+        return Err("Rebuild with `--features stt-whisper` to use --whisper-model".to_string());
+    }
+    Ok(Box::new(MockSttEngine))
+}
+
+struct BoxedVad(Box<dyn VadEngine>);
+impl VadEngine for BoxedVad {
+    fn push_chunk(&mut self, chunk: &AudioChunk) -> Option<nexora_pipeline::SpeechSegment> {
+        self.0.push_chunk(chunk)
+    }
+    fn flush(&mut self) -> Option<nexora_pipeline::SpeechSegment> {
+        self.0.flush()
+    }
+}
+
+struct BoxedStt(Box<dyn SttEngine>);
+impl SttEngine for BoxedStt {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+    fn transcribe(&mut self, segment: &nexora_pipeline::SpeechSegment) -> Result<String, String> {
+        self.0.transcribe(segment)
+    }
+}
+
+fn run_wav_mode(
+    path: PathBuf,
+    nxmt_path: Option<PathBuf>,
+    whisper_path: Option<PathBuf>,
+    silero_path: Option<PathBuf>,
+) -> Result<(), String> {
+    let info = print_machine_banner();
     let t_load = Instant::now();
     let samples = load_wav_16k_mono(&path)?;
     let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
-    let audio_sec = samples.len() as f64 / 16_000.0;
     println!(
-        "Loaded WAV: {} ({:.2} s @ 16 kHz mono, load+resample: {:.2} ms)\n",
+        "Loaded WAV: {} ({:.2} s @ 16 kHz mono, sinc resample: {:.2} ms)\n",
         path.display(),
-        audio_sec,
+        samples.len() as f64 / TARGET_SAMPLE_RATE as f64,
         load_ms
     );
 
+    let vad = BoxedVad(build_vad(silero_path.as_ref())?);
+    let stt = BoxedStt(build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?);
+
     let summary = if let Some(model_p) = nxmt_path {
-        let rss_before = current_process_rss_mb();
         let mt = RealNexoraMt::from_file(&model_p, nexora_mt::DEFAULT_MAX_NEW_TOKENS)?;
-        let rss_after = current_process_rss_mb();
-        println!(
-            "Loaded Nexora-MT: {} ({:.2} MB file, load: {:.1} ms, RSS: {:.1} -> {:.1} MB)\n",
-            model_p.display(),
-            mt.model_size_mb(),
-            mt.load_time_ms(),
-            rss_before,
-            rss_after
-        );
         run_audio_pipeline(
             &samples,
-            EnergyVadStub::new(0.03, 10),
-            MockSttEngine,
+            vad,
+            stt,
             mt,
             MockTtsEngine,
             DEFAULT_CHANNEL_CAPACITY,
@@ -94,8 +146,8 @@ fn run_wav_mode(path: PathBuf, nxmt_path: Option<PathBuf>) -> Result<(), String>
     } else {
         run_audio_pipeline(
             &samples,
-            EnergyVadStub::new(0.03, 10),
-            MockSttEngine,
+            vad,
+            stt,
             MockMtEngine,
             MockTtsEngine,
             DEFAULT_CHANNEL_CAPACITY,
@@ -114,7 +166,7 @@ fn run_wav_mode(path: PathBuf, nxmt_path: Option<PathBuf>) -> Result<(), String>
             item.dubbing_total_ms
         );
         println!("      EN: {}", item.text_en);
-        println!("      FA: {} (audio: {} samples)", item.text_fa, item.tts_samples);
+        println!("      FA: {}", item.text_fa);
     }
 
     println!("\n=== Summary ===");
@@ -133,6 +185,78 @@ fn run_wav_mode(path: PathBuf, nxmt_path: Option<PathBuf>) -> Result<(), String>
     Ok(())
 }
 
+fn run_wer_mode(
+    manifest_path: PathBuf,
+    whisper_path: Option<PathBuf>,
+    silero_path: Option<PathBuf>,
+) -> Result<(), String> {
+    let info = print_machine_banner();
+    let manifest = load_wer_manifest(&manifest_path)?;
+    let mut stt = build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?;
+    let mut total_edits = 0usize;
+    let mut total_words = 0usize;
+    let mut latencies = Vec::with_capacity(manifest.len());
+
+    println!(
+        "Running WER benchmark on {} clips (STT: {})\n",
+        manifest.len(),
+        stt.name()
+    );
+
+    for item in &manifest {
+        let samples = load_wav_16k_mono(&PathBuf::from(&item.wav))?;
+        let mut vad = build_vad(silero_path.as_ref())?;
+        let mut hyp_parts = Vec::new();
+        let t0 = Instant::now();
+        for (seq, win) in samples.chunks(512).enumerate() {
+            let chunk = AudioChunk {
+                seq: seq as u64,
+                start_ms: (seq as u64 * 512 * 1000) / TARGET_SAMPLE_RATE as u64,
+                samples: win.to_vec(),
+            };
+            if let Some(seg) = vad.push_chunk(&chunk) {
+                hyp_parts.push(stt.transcribe(&seg)?);
+            }
+        }
+        if let Some(seg) = vad.flush() {
+            hyp_parts.push(stt.transcribe(&seg)?);
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let hyp = hyp_parts.join(" ");
+        let (edits, n_words, wer) = word_error_rate(&item.ref_en, &hyp);
+        total_edits += edits;
+        total_words += n_words;
+        latencies.push(ms);
+        println!(
+            "[{}] WER={:.1}% ({}/{}) | {:.1}ms\n  REF: {}\n  HYP: {}",
+            item.wav,
+            wer * 100.0,
+            edits,
+            n_words,
+            ms,
+            item.ref_en,
+            hyp
+        );
+    }
+
+    let overall_wer = if total_words == 0 {
+        0.0
+    } else {
+        (total_edits as f64 / total_words as f64) * 100.0
+    };
+    let st = compute_stats(&latencies);
+    println!("\n=== Phase 3 WER & Latency Summary ===");
+    println!(
+        "Overall WER: {:.2}% ({} edits / {} ref words)",
+        overall_wer, total_edits, total_words
+    );
+    println!(
+        "VAD+STT Latency: p50={:.1}ms | p95={:.1}ms | max={:.1}ms",
+        st.p50_ms, st.p95_ms, st.max_ms
+    );
+    Ok(())
+}
+
 fn run_eval_with_engine<M: MtEngine>(
     mut mt: M,
     items: &[nexora_pipeline::EvalSentence],
@@ -142,8 +266,6 @@ fn run_eval_with_engine<M: MtEngine>(
 ) -> Result<(), String> {
     let mut latencies = Vec::with_capacity(items.len());
     let mut rows = Vec::with_capacity(items.len());
-
-    // Sample IDs across all 4 categories (3 per category) for quick terminal inspection
     let sample_ids = [1u32, 8, 15, 26, 30, 44, 51, 56, 71, 76, 80, 91];
 
     for item in items {
@@ -174,11 +296,8 @@ fn run_eval_with_engine<M: MtEngine>(
         st.count, st.p50_ms, st.p95_ms, st.max_ms
     );
     println!(
-        "Process RSS: before={:.1} MB | after_load={:.1} MB | after_eval={:.1} MB (delta={:.1} MB)",
-        rss_before_mb,
-        rss_after_load_mb,
-        rss_peak_mb,
-        (rss_peak_mb - rss_before_mb).max(0.0)
+        "Process RSS: before={:.1} MB | after_load={:.1} MB | after_eval={:.1} MB",
+        rss_before_mb, rss_after_load_mb, rss_peak_mb
     );
 
     if let Some(out_p) = out_path {
@@ -201,19 +320,11 @@ fn run_eval_mode(
     print_machine_banner();
     let items = load_eval_set(&eval_path)?;
     let rss_before = current_process_rss_mb();
-
     if let Some(model_p) = nxmt_path {
         let mt = RealNexoraMt::from_file(&model_p, nexora_mt::DEFAULT_MAX_NEW_TOKENS)?;
         let rss_after = current_process_rss_mb();
-        println!(
-            "Loaded {} ({:.2} MB on disk, cold load: {:.1} ms)\n",
-            model_p.display(),
-            mt.model_size_mb(),
-            mt.load_time_ms()
-        );
         run_eval_with_engine(mt, &items, out_path, rss_before, rss_after)
     } else {
-        println!("No --nxmt model supplied; running Phase 1 stub engine.\n");
         let rss_after = current_process_rss_mb();
         run_eval_with_engine(MockMtEngine, &items, out_path, rss_before, rss_after)
     }
@@ -227,6 +338,8 @@ fn main() {
     }
 
     let nxmt_path = find_flag(&args, "--nxmt");
+    let whisper_path = find_flag(&args, "--whisper-model");
+    let silero_path = find_flag(&args, "--silero-vad");
     let out_path = find_flag(&args, "--out");
 
     let res = match args[0].as_str() {
@@ -234,7 +347,7 @@ fn main() {
             if args.len() < 2 {
                 Err("Missing path after --wav".to_string())
             } else {
-                run_wav_mode(PathBuf::from(&args[1]), nxmt_path)
+                run_wav_mode(PathBuf::from(&args[1]), nxmt_path, whisper_path, silero_path)
             }
         }
         "--generate-sample-wav" => {
@@ -263,7 +376,14 @@ fn main() {
                     &PathBuf::from(&args[3]),
                     &target,
                 )
-                .map(|_| println!("Wrote side-by-side MT comparison report to: {}", target.display()))
+                .map(|_| println!("Wrote MT comparison report to: {}", target.display()))
+            }
+        }
+        "--wer-manifest" => {
+            if args.len() < 2 {
+                Err("Missing path after --wer-manifest".to_string())
+            } else {
+                run_wer_mode(PathBuf::from(&args[1]), whisper_path, silero_path)
             }
         }
         other => Err(format!("Unknown argument: {other}")),
