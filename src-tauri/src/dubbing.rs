@@ -1401,27 +1401,9 @@ fn run_dubbing_pipeline(
                     "fa",
                     &ctx_vec,
                 );
-                let final_res = match primary_res {
-                    Ok(tr) if !tr.trim().is_empty() => Ok(tr),
-                    Err(primary_err)
-                        if provider_id
-                            != crate::translate_provider::TranslateProviderId::GoogleFree =>
-                    {
-                        match crate::translator::translate_with_provider(
-                            crate::translate_provider::TranslateProviderId::GoogleFree,
-                            None,
-                            None,
-                            en_trim,
-                            "en",
-                            "fa",
-                            &ctx_vec,
-                        ) {
-                            Ok(tr) if !tr.trim().is_empty() => Ok(tr),
-                            _ => Err(primary_err),
-                        }
-                    }
-                    other => other,
-                };
+                // Strict offline guarantee: NEVER fall back to GoogleFree or any cloud endpoint
+                // when the active provider fails.
+                let final_res = primary_res;
                 match final_res {
                     Ok(tr) if !tr.trim().is_empty() => {
                         if rolling_ctx.len() >= 3 {
@@ -1440,9 +1422,7 @@ fn run_dubbing_pipeline(
 
             let (qlock, qcvar) = &*tts_tx;
             let mut qg = qlock.lock().unwrap_or_else(|e| e.into_inner());
-            while qg.0.len() >= MAX_TTS_QUEUE {
-                qg.0.pop_front();
-            }
+            // Zero-drop guarantee: keep all finalized sentences in FIFO order instead of dropping.
             qg.0.push_back((fa_text, detected_gender));
             qcvar.notify_one();
         }
@@ -1766,18 +1746,16 @@ pub fn start_live_dubbing(
     let prov_str = translate_provider.unwrap_or_else(|| settings.translate_provider.clone());
     let parsed_prov = crate::translate_provider::TranslateProviderId::parse_id(&prov_str);
     let local_mt = wdir.join(crate::translate_provider::LOCAL_TRANSLATE_MODEL_FILENAME);
-    let prov_id = match parsed_prov {
-        crate::translate_provider::TranslateProviderId::None => {
-            if local_mt.is_file() {
-                crate::translate_provider::TranslateProviderId::Local
-            } else {
-                crate::translate_provider::TranslateProviderId::GoogleFree
-            }
+    let prov_id = match crate::offline_pipeline::resolve_dubbing_provider_strict(
+        parsed_prov,
+        local_mt.is_file(),
+    ) {
+        Ok(id) => id,
+        Err(msg) => {
+            DUB_RUNNING.store(false, Ordering::SeqCst);
+            set_dubbing_error(&app, msg.clone());
+            return Err(msg);
         }
-        crate::translate_provider::TranslateProviderId::Local if !local_mt.is_file() => {
-            crate::translate_provider::TranslateProviderId::GoogleFree
-        }
-        other => other,
     };
 
     {

@@ -35,6 +35,7 @@ tauri-build = { version = "2", features = [] }
 # two features Nexora already used (tray-icon, image-png).
 tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "x11", "dbus", "tray-icon", "image-png"] }
 nexora-installer-core = { path = "../crates/nexora-installer-core" }
+nexora-pipeline = { path = "../crates/nexora-pipeline" }
 futures-util = "0.3"
 # Global hotkey (Alt+Space) for the island: official plugin, v2 line.
 tauri-plugin-global-shortcut = "2"

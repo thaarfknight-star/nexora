@@ -14,6 +14,7 @@ pub mod nexora_mt;
 #[path = "../../../src-tauri/src/persian_g2p.rs"]
 pub mod persian_g2p;
 
+pub mod model_store;
 pub mod resample;
 pub mod segmenter;
 pub mod shared_pipeline;
