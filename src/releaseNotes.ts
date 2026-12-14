@@ -17,6 +17,36 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.3.1",
+    date: "2026-12-14",
+    title: {
+      en: "NEXORA 2.3.1 — Nexora-Voice Live Dubbing Engine Fixes",
+      fa: "نکسورا ۲.۳.۱ — رفع مشکلات موتور دوبله زنده Nexora-Voice",
+    },
+    features: {
+      en: [
+        "Upgraded live dubbing audio playback to native Windows WASAPI multimedia output (with PlaySoundW fallback), eliminating silence when System Sounds are muted or on non-standard DAC sample rates.",
+        "Reduced continuous-speech dubbing phrase cap from 10s to 5s for noticeably faster live response.",
+      ],
+      fa: [
+        "ارتقای پخش صدای دوبله زنده به خروجی بومی WASAPI ویندوز (با جایگزین خودکار PlaySoundW) تا حتی در صورت بی‌صدا بودن System Sounds یا کارت‌های صدای حرفه‌ای، صدا بدون مشکل پخش شود.",
+        "کاهش سقف بافر جملات پیوسته از ۱۰ ثانیه به ۵ ثانیه برای شروع سریع‌تر دوبله زنده.",
+      ],
+    },
+    fixes: {
+      en: [
+        "Fixed pitch shifting for auto-gender female voice & voice clones by resampling PCM cleanly at 22050 Hz instead of writing non-standard WAV header rates.",
+        "Fixed silent dubbing failures when Nexora-MT v4 was not yet downloaded by adding automatic Google Free fallback and surfacing real-time error messages in Settings.",
+        "Fixed Whisper model & cloned voice resolution plus Dynamic Island quick-toggle capture-mode sync.",
+      ],
+      fa: [
+        "رفع خطای تغییر زیر و بم صدا (صدای خودکار خانم و کلون صدا) با بازنمونه‌برداری واقعی PCM در نرخ استاندارد ۲۲ کیلوهرتز.",
+        "رفع سکوت بدون خطا در صورت دانلود نشدن مدل آفلاین v4 با جایگزینی خودکار ترجمه آنلاین و نمایش دقیق خطاها در تنظیمات.",
+        "رفع مشکل تشخیص خودکار مدل Whisper و صدای کلون‌شده، و همگام‌سازی منبع صدا در دکمه سریع داینامیک آیلند.",
+      ],
+    },
+  },
+  {
     version: "2.3.0",
     date: "2026-12-14",
     title: {
