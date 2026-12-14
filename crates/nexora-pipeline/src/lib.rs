@@ -1,16 +1,25 @@
 //! Core traits, bounded FIFO pipeline runner, and benchmark utilities for NEXORA.
 //!
-//! Phase 1 establishes the stage interfaces (`VadEngine`, `SttEngine`, `MtEngine`,
-//! `TtsEngine`), bounded zero-drop FIFO threading, WAV loading/resampling, latency
-//! telemetry (p50/p95), and the 100-sentence English evaluation dataset loader.
+//! - Phase 1: Stage traits (`VadEngine`, `SttEngine`, `MtEngine`, `TtsEngine`),
+//!   bounded zero-drop FIFO threading, WAV loading/resampling, latency telemetry,
+//!   and the 100-sentence English evaluation dataset loader.
+//! - Phase 2: In-process `RealNexoraMt` adapter over `src-tauri/src/nexora_mt.rs`
+//!   (`.nxmt` v1-v3, zero network calls), hardware profile auto-detection
+//!   (`Low` / `Balanced` / `High` for all-systems usability), process RSS tracking,
+//!   and side-by-side MT comparison report generation.
+
+#[path = "../../../src-tauri/src/nexora_mt.rs"]
+pub mod nexora_mt;
 
 use crossbeam_channel::bounded;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::thread;
 use std::time::Instant;
+use sysinfo::{Pid, ProcessesToUpdate, System};
 
 /// Target sample rate for VAD and STT stages.
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
@@ -18,6 +27,86 @@ pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 /// Default bounded FIFO capacity between pipeline stages.
 /// Backpressure blocks the upstream stage rather than dropping finalized sentences.
 pub const DEFAULT_CHANNEL_CAPACITY: usize = 64;
+
+/// Adaptive hardware profile so NEXORA runs smoothly on low-end laptops and gaming rigs alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HardwareProfile {
+    /// <= 4 logical cores or <= 8 GB RAM: keep thread budget minimal (2 threads) so games don't stutter.
+    Low,
+    /// 5-8 logical cores and > 8 GB RAM: balanced 3-4 worker threads.
+    Balanced,
+    /// > 8 logical cores and >= 16 GB RAM: full speed with 4-6 worker threads.
+    High,
+}
+
+impl HardwareProfile {
+    pub fn classify(logical_cores: usize, total_ram_mb: u64) -> Self {
+        if logical_cores <= 4 || total_ram_mb <= 8_500 {
+            Self::Low
+        } else if logical_cores <= 8 || total_ram_mb < 15_500 {
+            Self::Balanced
+        } else {
+            Self::High
+        }
+    }
+
+    /// Recommended CPU thread budget for ML inference so foreground games keep headroom.
+    pub fn recommended_ml_threads(self) -> usize {
+        match self {
+            Self::Low => 2,
+            Self::Balanced => 3,
+            Self::High => 4,
+        }
+    }
+}
+
+/// Snapshot of the host test machine and current process memory usage.
+#[derive(Debug, Clone, Serialize)]
+pub struct MachineInfo {
+    pub os: String,
+    pub arch: String,
+    pub cpu_brand: String,
+    pub logical_cores: usize,
+    pub total_ram_mb: u64,
+    pub profile: HardwareProfile,
+    pub recommended_ml_threads: usize,
+}
+
+impl MachineInfo {
+    pub fn detect() -> Self {
+        let mut sys = System::new();
+        sys.refresh_cpu_list(sysinfo::CpuRefreshKind::everything());
+        sys.refresh_memory();
+        let logical_cores = sys.cpus().len().max(1);
+        let cpu_brand = sys
+            .cpus()
+            .first()
+            .map(|c| c.brand().trim().to_string())
+            .filter(|b| !b.is_empty())
+            .unwrap_or_else(|| "Unknown CPU".to_string());
+        let total_ram_mb = sys.total_memory() / (1024 * 1024);
+        let profile = HardwareProfile::classify(logical_cores, total_ram_mb);
+        Self {
+            os: std::env::consts::OS.to_string(),
+            arch: std::env::consts::ARCH.to_string(),
+            cpu_brand,
+            logical_cores,
+            total_ram_mb,
+            profile,
+            recommended_ml_threads: profile.recommended_ml_threads(),
+        }
+    }
+}
+
+/// Returns current process resident memory (RSS) in megabytes.
+pub fn current_process_rss_mb() -> f64 {
+    let mut sys = System::new();
+    let pid = Pid::from_u32(std::process::id());
+    sys.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+    sys.process(pid)
+        .map(|p| p.memory() as f64 / (1024.0 * 1024.0))
+        .unwrap_or(0.0)
+}
 
 /// A mono 16 kHz PCM f32 audio chunk (typically 20-32 ms).
 #[derive(Debug, Clone)]
@@ -90,7 +179,7 @@ pub trait SttEngine: Send + 'static {
     fn transcribe(&mut self, segment: &SpeechSegment) -> Result<String, String>;
 }
 
-/// Offline Machine Translation stage (will host Nexora-MT in Phase 2).
+/// Offline Machine Translation stage (real `RealNexoraMt` in Phase 2, zero network calls).
 pub trait MtEngine: Send + 'static {
     fn name(&self) -> &'static str;
     fn translate_en_to_fa(&mut self, text_en: &str) -> Result<String, String>;
@@ -100,6 +189,51 @@ pub trait MtEngine: Send + 'static {
 pub trait TtsEngine: Send + 'static {
     fn name(&self) -> &'static str;
     fn synthesize_fa(&mut self, text_fa: &str) -> Result<(u32, Vec<f32>), String>;
+}
+
+/// In-process offline `Nexora-MT` engine loaded once from a `.nxmt` file.
+/// Never performs any network call or silent fallback.
+pub struct RealNexoraMt {
+    engine: nexora_mt::NexoraMtEngine,
+    max_new_tokens: usize,
+    model_size_mb: f64,
+    load_time_ms: f64,
+}
+
+impl RealNexoraMt {
+    /// Load a `.nxmt` v1-v3 model file once into RAM.
+    pub fn from_file(path: &Path, max_new_tokens: usize) -> Result<Self, String> {
+        let model_size_mb = std::fs::metadata(path)
+            .map(|m| m.len() as f64 / (1024.0 * 1024.0))
+            .unwrap_or(0.0);
+        let t0 = Instant::now();
+        let engine = nexora_mt::NexoraMtEngine::from_file(path)?;
+        let load_time_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        Ok(Self {
+            engine,
+            max_new_tokens: max_new_tokens.max(1),
+            model_size_mb,
+            load_time_ms,
+        })
+    }
+
+    pub fn model_size_mb(&self) -> f64 {
+        self.model_size_mb
+    }
+
+    pub fn load_time_ms(&self) -> f64 {
+        self.load_time_ms
+    }
+}
+
+impl MtEngine for RealNexoraMt {
+    fn name(&self) -> &'static str {
+        "nexora-mt-nxmt-offline"
+    }
+
+    fn translate_en_to_fa(&mut self, text_en: &str) -> Result<String, String> {
+        Ok(self.engine.translate(text_en, self.max_new_tokens))
+    }
 }
 
 /// Per-sentence latency record for reporting.
@@ -126,7 +260,7 @@ pub struct LatencyStats {
     pub max_ms: f64,
 }
 
-/// Full benchmark summary returned by `run_wav_benchmark`.
+/// Full benchmark summary returned by `run_audio_pipeline`.
 #[derive(Debug, Clone, Serialize)]
 pub struct BenchmarkSummary {
     pub sentences_in: usize,
@@ -198,7 +332,7 @@ pub fn load_wav_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
     Ok(resample_linear(&mono, spec.sample_rate, TARGET_SAMPLE_RATE))
 }
 
-/// Simple linear resampler for the Phase 1 benchmark CLI (Phase 3/4 uses `rubato`).
+/// Simple linear resampler for the Phase 1/2 benchmark CLI (Phase 3/4 uses `rubato`).
 pub fn resample_linear(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
     if input.is_empty() || src_rate == 0 || src_rate == dst_rate {
         return input.to_vec();
@@ -337,7 +471,6 @@ where
         Ok(())
     });
 
-    // Producer: feed 32 ms chunks (512 samples @ 16 kHz) through VAD
     let chunk_size = 512usize;
     let mut sentences_in = 0usize;
     for (seq, win) in samples_16k.chunks(chunk_size).enumerate() {
@@ -420,6 +553,17 @@ pub struct EvalSentence {
     pub en: String,
 }
 
+/// Output row written by MT evaluation runs (`--eval-set ... --out ...`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MtEvalRow {
+    pub id: u32,
+    pub category: String,
+    pub en: String,
+    pub fa: String,
+    pub latency_ms: f64,
+    pub engine: String,
+}
+
 /// Load a JSONL evaluation set of English sentences.
 pub fn load_eval_set(path: &Path) -> Result<Vec<EvalSentence>, String> {
     let file = File::open(path)
@@ -439,11 +583,100 @@ pub fn load_eval_set(path: &Path) -> Result<Vec<EvalSentence>, String> {
     Ok(out)
 }
 
+/// Load MT evaluation rows from a JSONL file produced by `nexora_bench` or `distill_pilot.py`.
+pub fn load_mt_eval_rows(path: &Path) -> Result<Vec<MtEvalRow>, String> {
+    let file = File::open(path)
+        .map_err(|e| format!("Failed to open MT results {}: {e}", path.display()))?;
+    let reader = BufReader::new(file);
+    let mut out = Vec::new();
+    for (idx, line) in reader.lines().enumerate() {
+        let line = line.map_err(|e| format!("Read error at line {}: {e}", idx + 1))?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let row: MtEvalRow = serde_json::from_str(trimmed)
+            .map_err(|e| format!("JSON parse error at line {}: {e}", idx + 1))?;
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// Write a side-by-side Markdown report comparing current Nexora-MT, Teacher, and Pilot outputs.
+pub fn write_comparison_markdown(
+    current_path: &Path,
+    teacher_path: &Path,
+    pilot_path: &Path,
+    out_path: &Path,
+) -> Result<(), String> {
+    let cur = load_mt_eval_rows(current_path)?;
+    let tea = load_mt_eval_rows(teacher_path)?;
+    let pil = load_mt_eval_rows(pilot_path)?;
+
+    let tea_map: HashMap<u32, &MtEvalRow> = tea.iter().map(|r| (r.id, r)).collect();
+    let pil_map: HashMap<u32, &MtEvalRow> = pil.iter().map(|r| (r.id, r)).collect();
+
+    let cur_stats = compute_stats(&cur.iter().map(|r| r.latency_ms).collect::<Vec<_>>());
+    let tea_stats = compute_stats(&tea.iter().map(|r| r.latency_ms).collect::<Vec<_>>());
+    let pil_stats = compute_stats(&pil.iter().map(|r| r.latency_ms).collect::<Vec<_>>());
+
+    let mut f = File::create(out_path)
+        .map_err(|e| format!("Failed to create {}: {e}", out_path.display()))?;
+    writeln!(f, "# Phase 2 MT Comparison Report (100-Sentence Eval Set)\n")
+        .map_err(|e| e.to_string())?;
+    writeln!(f, "| Model | Sentences | p50 (ms) | p95 (ms) | max (ms) |")
+        .map_err(|e| e.to_string())?;
+    writeln!(f, "|---|---:|---:|---:|---:|").map_err(|e| e.to_string())?;
+    writeln!(
+        f,
+        "| Current Nexora-MT | {} | {:.1} | {:.1} | {:.1} |",
+        cur_stats.count, cur_stats.p50_ms, cur_stats.p95_ms, cur_stats.max_ms
+    )
+    .map_err(|e| e.to_string())?;
+    writeln!(
+        f,
+        "| Teacher (MADLAD-400, Apache-2.0) | {} | {:.1} | {:.1} | {:.1} |",
+        tea_stats.count, tea_stats.p50_ms, tea_stats.p95_ms, tea_stats.max_ms
+    )
+    .map_err(|e| e.to_string())?;
+    writeln!(
+        f,
+        "| Distilled Pilot (Nexora-MT) | {} | {:.1} | {:.1} | {:.1} |\n",
+        pil_stats.count, pil_stats.p50_ms, pil_stats.p95_ms, pil_stats.max_ms
+    )
+    .map_err(|e| e.to_string())?;
+
+    writeln!(
+        f,
+        "| # | Cat | English | Current Nexora-MT | Teacher (MADLAD-400) | Distilled Pilot |"
+    )
+    .map_err(|e| e.to_string())?;
+    writeln!(f, "|---:|---|---|---|---|---|").map_err(|e| e.to_string())?;
+
+    let esc = |s: &str| s.replace('|', "\\|").replace('\n', " ");
+    for r in &cur {
+        let t_fa = tea_map.get(&r.id).map(|x| x.fa.as_str()).unwrap_or("-");
+        let p_fa = pil_map.get(&r.id).map(|x| x.fa.as_str()).unwrap_or("-");
+        writeln!(
+            f,
+            "| {} | {} | {} | {} | {} | {} |",
+            r.id,
+            esc(&r.category),
+            esc(&r.en),
+            esc(&r.fa),
+            esc(t_fa),
+            esc(p_fa)
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1 deterministic stub engines (replaced by real ML engines in Phases 2-5)
 // ---------------------------------------------------------------------------
 
-/// Energy-based VAD stub for Phase 1 benchmark harness testing.
+/// Energy-based VAD stub for Phase 1/2 benchmark harness testing.
 pub struct EnergyVadStub {
     rms_threshold: f32,
     silence_chunks_to_cut: usize,
@@ -532,7 +765,7 @@ impl VadEngine for EnergyVadStub {
     }
 }
 
-/// Deterministic Phase 1 STT stub (returns segment metadata; replaced in Phase 3).
+/// Deterministic Phase 1 STT stub (replaced in Phase 3).
 pub struct MockSttEngine;
 
 impl SttEngine for MockSttEngine {
@@ -551,7 +784,7 @@ impl SttEngine for MockSttEngine {
     }
 }
 
-/// Deterministic Phase 1 MT stub (replaced by Nexora-MT in Phase 2).
+/// Deterministic Phase 1 MT stub (when `--nxmt` is not supplied).
 pub struct MockMtEngine;
 
 impl MtEngine for MockMtEngine {
@@ -573,7 +806,6 @@ impl TtsEngine for MockTtsEngine {
     }
 
     fn synthesize_fa(&mut self, text_fa: &str) -> Result<(u32, Vec<f32>), String> {
-        // 20 ms of silence per character as a placeholder audio length
         let samples = (text_fa.chars().count().max(1) * 441).min(22_050 * 4);
         Ok((22_050, vec![0.0f32; samples]))
     }
@@ -582,7 +814,7 @@ impl TtsEngine for MockTtsEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::{HashMap, HashSet};
+    use std::collections::HashSet;
     use std::path::PathBuf;
     use std::time::Duration;
 
@@ -599,14 +831,11 @@ mod tests {
 
     #[test]
     fn zero_drops_under_backpressure() {
-        // Generate 30 distinct utterances separated by silence
         let mut audio = Vec::new();
         for _ in 0..30 {
             audio.extend(std::iter::repeat(0.25f32).take(1600));
             audio.extend(std::iter::repeat(0.0f32).take(4096));
         }
-
-        // Tiny channel capacity = 2 with a slow TTS consumer: must block, never drop.
         let summary = run_audio_pipeline(
             &audio,
             EnergyVadStub::new(0.05, 4),
@@ -620,6 +849,17 @@ mod tests {
         assert_eq!(summary.sentences_in, 30);
         assert_eq!(summary.sentences_out, 30);
         assert_eq!(summary.dropped_sentences, 0);
+    }
+
+    #[test]
+    fn hardware_profile_scales_for_all_systems() {
+        assert_eq!(HardwareProfile::classify(4, 8_192), HardwareProfile::Low);
+        assert_eq!(
+            HardwareProfile::classify(8, 16_384),
+            HardwareProfile::Balanced
+        );
+        assert_eq!(HardwareProfile::classify(16, 32_768), HardwareProfile::High);
+        assert_eq!(HardwareProfile::Low.recommended_ml_threads(), 2);
     }
 
     #[test]
