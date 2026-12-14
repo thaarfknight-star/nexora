@@ -3084,6 +3084,9 @@ function SettingsView() {
   const [testingProvider, setTestingProvider] = useState(false);
 
   const [openEngineCard, setOpenEngineCard] = useState<"local" | "online" | "dubbing" | null>(null);
+  const [showAdvancedEngines, setShowAdvancedEngines] = useState(false);
+  const [quickSubMode, setQuickSubMode] = useState<"local" | "online">("local");
+  const [quickInstalling, setQuickInstalling] = useState(false);
   const [dubbingStatus, setDubbingStatus] = useState<DubbingStatus | null>(null);
   const [dubbingProgress, setDubbingProgress] = useState<DownloadProgressPayload | null>(null);
   const [dubVoiceId, setDubVoiceId] = useState("fa_IR-amir-medium");
@@ -3392,6 +3395,71 @@ function SettingsView() {
           prev ? { ...prev, downloading: false, last_error: String(err) } : prev,
         );
       });
+  };
+
+  const handleQuickSetupSubtitles = async () => {
+    if (quickInstalling) return;
+    setQuickInstalling(true);
+    try {
+      let st = translateStatus;
+      if (!st?.installed) {
+        setDownloadProgress({ percent: 8, stage: language === "fa" ? "در حال نصب موتور شنیداری Whisper..." : "Installing Whisper speech engine..." });
+        st = await invoke<TranslateEngineStatus>("download_translate_engine", {
+          whisperModel: activeWhisperModel,
+        });
+        setTranslateStatus(st);
+      }
+      if (quickSubMode === "local" && !st?.local_model_installed) {
+        setDownloadProgress({ percent: 55, stage: language === "fa" ? "در حال دانلود مدل ترجمه آفلاین Nexora-MT v4..." : "Downloading Nexora-MT v4 offline model..." });
+        st = await invoke<TranslateEngineStatus>("download_local_translate_model");
+        setTranslateStatus(st);
+      }
+      setDownloadProgress(null);
+      invoke<DubbingStatus>("get_dubbing_status").then(setDubbingStatus).catch(() => {});
+    } catch (err) {
+      setDownloadProgress(null);
+      setTranslateStatus((prev) =>
+        prev ? { ...prev, downloading: false, last_error: String(err) } : prev,
+      );
+    } finally {
+      setQuickInstalling(false);
+    }
+  };
+
+  const handleQuickSetupDubbing = async () => {
+    if (quickInstalling) return;
+    setQuickInstalling(true);
+    try {
+      let tst = translateStatus;
+      if (!tst?.installed) {
+        setDownloadProgress({ percent: 10, stage: language === "fa" ? "مرحله ۱ از ۳: نصب موتور شنیداری Whisper..." : "Step 1/3: Installing Whisper speech engine..." });
+        tst = await invoke<TranslateEngineStatus>("download_translate_engine", {
+          whisperModel: activeWhisperModel,
+        });
+        setTranslateStatus(tst);
+      }
+      const voiceInstalled = dubbingStatus?.piper_installed && (dubVoiceId === "clone_male" ? (dubbingStatus.installed_voices?.length ?? 0) > 0 : dubbingStatus.installed_voices?.includes(dubVoiceId));
+      if (!voiceInstalled) {
+        setDownloadProgress({ percent: 45, stage: language === "fa" ? "مرحله ۲ از ۳: دانلود موتور و صدای فارسی دوبله..." : "Step 2/3: Downloading Persian voice engine..." });
+        const dst = await invoke<DubbingStatus>("download_dubbing_engine", { voiceId: dubVoiceId });
+        setDubbingStatus(dst);
+      }
+      if (!tst?.local_model_installed) {
+        setDownloadProgress({ percent: 78, stage: language === "fa" ? "مرحله ۳ از ۳: دانلود مدل ترجمه آفلاین Nexora-MT v4..." : "Step 3/3: Downloading Nexora-MT v4 offline model..." });
+        tst = await invoke<TranslateEngineStatus>("download_local_translate_model");
+        setTranslateStatus(tst);
+      }
+      setDownloadProgress(null);
+      const freshDub = await invoke<DubbingStatus>("get_dubbing_status");
+      setDubbingStatus(freshDub);
+    } catch (err) {
+      setDownloadProgress(null);
+      setDubbingStatus((prev) =>
+        prev ? { ...prev, downloading: false, last_error: String(err) } : prev,
+      );
+    } finally {
+      setQuickInstalling(false);
+    }
   };
 
   const handleRemoveLocalModel = () => {
@@ -4637,6 +4705,262 @@ function SettingsView() {
       {translateStatus?.last_error && (
         <div className="translate-error">{translateStatus.last_error}</div>
       )}
+      {dubbingStatus?.last_error && (
+        <div className="translate-error">{dubbingStatus.last_error}</div>
+      )}
+
+      {/* Simple-First 1-Click Quick Control Hub */}
+      <div className="quick-engines-grid">
+        <div className={`quick-engine-card${translateStatus?.running ? " is-running" : ""}`}>
+          <div className="quick-engine-head">
+            <span className="quick-engine-title">
+              💬 {language === "fa" ? "زیرنویس زنده" : "Live Subtitles"}
+            </span>
+            <span className="engine-version-badge">
+              {translateStatus?.running
+                ? (language === "fa" ? "فعال" : "Active")
+                : translateStatus?.installed && (quickSubMode === "online" || translateStatus?.local_model_installed)
+                  ? (quickSubMode === "local" ? "Nexora-MT v4" : (language === "fa" ? "آنلاین رایگان" : "Online Free"))
+                  : (language === "fa" ? "نیاز به نصب" : "Setup")}
+            </span>
+          </div>
+          <div className="quick-engine-sub">
+            {language === "fa"
+              ? "زیرنویس فارسی لحظه‌ای روی فیلم، یوتیوب و بازی‌ها با یک کلیک."
+              : "Instant Persian subtitles over YouTube, movies & games in one click."}
+          </div>
+          <div className="audio-mode-pills">
+            <button
+              type="button"
+              className={`audio-mode-pill${quickSubMode === "local" ? " active" : ""}`}
+              onClick={() => setQuickSubMode("local")}
+            >
+              {language === "fa" ? "آفلاین (Nexora-MT v4)" : "Offline (Nexora-MT v4)"}
+            </button>
+            <button
+              type="button"
+              className={`audio-mode-pill${quickSubMode === "online" ? " active" : ""}`}
+              onClick={() => setQuickSubMode("online")}
+            >
+              {language === "fa" ? "آنلاین رایگان" : "Online Free"}
+            </button>
+          </div>
+          <div className="quick-engine-actions">
+            {!(translateStatus?.installed && (quickSubMode === "online" || translateStatus?.local_model_installed)) ? (
+              <button
+                type="button"
+                className="mini-btn primary-btn"
+                disabled={quickInstalling || translateStatus?.downloading || downloadProgress !== null}
+                onClick={() => void handleQuickSetupSubtitles()}
+              >
+                {quickInstalling
+                  ? (language === "fa" ? "در حال نصب..." : "Installing...")
+                  : (language === "fa" ? "⬇ نصب خودکار زیرنویس" : "⬇ 1-Click Setup")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`mini-btn${translateStatus.running ? " danger-btn" : " primary-btn"}`}
+                onClick={() => handleToggleEngineByMode(quickSubMode)}
+              >
+                {translateStatus.running
+                  ? (language === "fa" ? "⏹ توقف زیرنویس" : "⏹ Stop Subtitles")
+                  : (language === "fa" ? "▶ شروع زیرنویس" : "▶ Start Subtitles")}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className={`quick-engine-card${dubbingStatus?.running ? " is-running" : ""}`}>
+          <div className="quick-engine-head">
+            <span className="quick-engine-title">
+              🎙 {language === "fa" ? "دوبله زنده فارسی" : "Persian Live Dubbing"}
+            </span>
+            <span className="engine-version-badge">
+              {dubbingStatus?.running
+                ? (language === "fa" ? "در حال دوبله" : "Speaking")
+                : dubbingStatus?.ready
+                  ? (language === "fa" ? "آماده" : "Ready")
+                  : (language === "fa" ? "نیاز به نصب" : "Setup")}
+            </span>
+          </div>
+          <div className="quick-engine-sub">
+            {language === "fa"
+              ? "دوبله همزمان انگلیسی به فارسی با کم کردن خودکار صدای اصلی."
+              : "Real-time English → Persian voice dubbing with automatic volume ducking."}
+          </div>
+          <select
+            className="translate-select"
+            value={dubVoiceId}
+            onChange={(e) => setDubVoiceId(e.target.value)}
+          >
+            <option value="fa_IR-amir-medium">{language === "fa" ? "صدای امیر (طبیعی فارسی)" : "Amir (Natural Persian)"}</option>
+            <option value="fa_IR-gyro-medium">{language === "fa" ? "صدای گیرو (رسا فارسی)" : "Gyro (Expressive Persian)"}</option>
+            {dubbingStatus?.male_clone_f0_hz && (
+              <option value="clone_male">{t(language, "voiceCloneMaleOption")}</option>
+            )}
+          </select>
+          <div className="quick-engine-actions">
+            {!(dubbingStatus?.ready && (dubVoiceId === "clone_male" || dubbingStatus.installed_voices?.includes(dubVoiceId))) ? (
+              <button
+                type="button"
+                className="mini-btn primary-btn"
+                disabled={quickInstalling || dubbingStatus?.downloading || downloadProgress !== null}
+                onClick={() => void handleQuickSetupDubbing()}
+              >
+                {quickInstalling
+                  ? (language === "fa" ? "در حال نصب..." : "Installing...")
+                  : (language === "fa" ? "⬇ نصب کامل دوبله (۱ کلیک)" : "⬇ 1-Click Setup Dubbing")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`mini-btn${dubbingStatus.running ? " danger-btn" : " primary-btn"}`}
+                onClick={() => {
+                  if (dubbingStatus.running) {
+                    invoke<DubbingStatus>("stop_live_dubbing")
+                      .then(setDubbingStatus)
+                      .catch(() => {});
+                  } else {
+                    invoke<DubbingStatus>("start_live_dubbing", {
+                      captureMode,
+                      targetPid: captureMode === "app" ? targetPid : null,
+                      targetAppName: captureMode === "app" ? targetAppName : null,
+                      voiceId: dubVoiceId,
+                      duckPercent: dubDuckPercent,
+                      speechRatePct: dubRatePct,
+                      autoGenderVoice: dubAutoGender,
+                      femaleVoiceId: dubFemaleVoiceId,
+                      translateProvider: quickSubMode === "local" ? "local" : onlineProviderChoice,
+                    })
+                      .then(setDubbingStatus)
+                      .catch((err) => {
+                        setDubbingStatus((prev) =>
+                          prev ? { ...prev, running: false, last_error: String(err) } : prev
+                        );
+                      });
+                  }
+                }}
+              >
+                {dubbingStatus.running
+                  ? (language === "fa" ? "⏹ توقف دوبله" : "⏹ Stop Dubbing")
+                  : (language === "fa" ? "▶ شروع دوبله" : "▶ Start Dubbing")}
+              </button>
+            )}
+            {dubbingStatus?.piper_installed && (dubVoiceId === "clone_male" || dubbingStatus.installed_voices?.includes(dubVoiceId)) && (
+              <button
+                type="button"
+                className="mini-btn"
+                disabled={dubTesting}
+                title={t(language, "testDubbingBtn")}
+                onClick={() => {
+                  setDubTesting(true);
+                  invoke<string>("test_dubbing_voice", {
+                    voiceId: dubVoiceId,
+                    speechRatePct: dubRatePct,
+                  })
+                    .catch((err) => {
+                      setDubbingStatus((prev) =>
+                        prev ? { ...prev, last_error: String(err) } : prev
+                      );
+                    })
+                    .finally(() => setDubTesting(false));
+                }}
+              >
+                🔊 {language === "fa" ? "تست" : "Test"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Shared Plain-Language Audio Source Selector */}
+      <div className="quick-audio-bar">
+        <div className="settings-row">
+          <span className="settings-row-text">
+            <span>🔊 {language === "fa" ? "صدای ورودی" : "Audio Source"}</span>
+            <span className="audio-mode-hint">
+              {language === "fa"
+                ? "پیشنهادی: «کل صدای کامپیوتر» (برای کروم، یوتیوب، فیلم و بازی همیشه بدون خطا کار می‌کند)"
+                : "Recommended: All Computer Audio (works reliably with Chrome, YouTube, Netflix & games)"}
+            </span>
+          </span>
+          <div className="audio-mode-pills">
+            <button
+              type="button"
+              className={`audio-mode-pill${captureMode === "system" ? " active" : ""}`}
+              onClick={() => {
+                setCaptureMode("system");
+                try { window.localStorage.setItem("nexora-translate-capture-mode", "system"); } catch {}
+              }}
+            >
+              {language === "fa" ? "کل صدای کامپیوتر (پیشنهادی)" : "All Audio (Recommended)"}
+            </button>
+            <button
+              type="button"
+              className={`audio-mode-pill${captureMode === "app" ? " active" : ""}`}
+              onClick={() => {
+                setCaptureMode("app");
+                refreshAudioTargets();
+                try { window.localStorage.setItem("nexora-translate-capture-mode", "app"); } catch {}
+              }}
+            >
+              {language === "fa" ? "یک برنامه خاص" : "Single App"}
+            </button>
+          </div>
+        </div>
+        {captureMode === "app" && (
+          <div className="settings-row">
+            <span className="settings-row-text"><span>{t(language, "targetAppLabel")}</span></span>
+            <div className="translate-btn-group">
+              <select
+                className="translate-select"
+                value={targetPid ?? ""}
+                onChange={(e) => {
+                  const pid = e.target.value ? Number(e.target.value) : null;
+                  setTargetPid(pid);
+                  const found = audioTargets.find((item) => item.pid === pid);
+                  const label = found ? found.title || found.exe_name : "";
+                  setTargetAppName(label);
+                  try {
+                    if (pid) window.localStorage.setItem("nexora-translate-target-pid", String(pid));
+                    window.localStorage.setItem("nexora-translate-target-app", label);
+                  } catch {}
+                }}
+              >
+                {audioTargets.length === 0 && (
+                  <option value="">{t(language, "targetAppPlaceholder")}</option>
+                )}
+                {audioTargets.map((item) => (
+                  <option key={item.pid} value={item.pid}>
+                    {item.exe_name} — {item.title}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="mini-btn" onClick={refreshAudioTargets}>
+                {t(language, "refreshAppsBtn")}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Advanced Settings Drawer for Power Users */}
+      <button
+        type="button"
+        className="advanced-engines-toggle"
+        aria-expanded={showAdvancedEngines}
+        onClick={() => setShowAdvancedEngines((v) => !v)}
+      >
+        <span>
+          ⚙ {language === "fa"
+            ? "تنظیمات پیشرفته (مدل‌های Whisper و Nexora-MT v4، کلید API، کلون صدا و استایل زیرنویس)"
+            : "Advanced Settings (Whisper & Nexora-MT v4 models, API keys, Voice Cloning & Subtitle CSS)"}
+        </span>
+        <span>{showAdvancedEngines ? "▾" : "▸"}</span>
+      </button>
+
+      {showAdvancedEngines && (
       <div className="engines-stack">
         <div className="engine-card">
           <button
@@ -5387,7 +5711,7 @@ function SettingsView() {
                   >
                     {t(language, "downloadDubbingBtn")}
                   </button>
-                  {dubbingStatus?.ready && (dubVoiceId === "clone_male" || dubbingStatus.installed_voices?.includes(dubVoiceId)) && (
+                  {dubbingStatus?.piper_installed && (dubVoiceId === "clone_male" || dubbingStatus.installed_voices?.includes(dubVoiceId)) && (
                     <>
                       <button
                         type="button"
@@ -5560,6 +5884,7 @@ function SettingsView() {
           </div>
         </div>
       </div>
+      )}
         </>
       )}
       {section === "updates" && (

@@ -17,6 +17,36 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-14",
+    title: {
+      en: "NEXORA 2.4 — Simple 1-Click Subtitles & Live Dubbing UI",
+      fa: "نکسورا ۲.۴ — رابط کاربری ساده و تک‌کلیکی زیرنویس و دوبله زنده",
+    },
+    features: {
+      en: [
+        "Redesigned Settings → Integrations with a Simple-First Quick Control Hub: two clear cards for Live Subtitles (Nexora-MT v4 / Online Free) and Persian Live Dubbing with 1-click full setup and instant Start/Stop.",
+        "1-Click Setup for Dubbing now installs Whisper, the Persian Voice engine, and Nexora-MT v4 automatically in one step—no more jumping between separate panels.",
+        "Moved power-user controls (model sizes, API keys, voice cloning, custom CSS) into a clean collapsible Advanced Settings drawer.",
+      ],
+      fa: [
+        "بازطراحی کامل بخش موتورها (Integrations) با رابط کاربری ساده و تک‌کلیکی: دو کارت شفاف برای زیرنویس زنده (Nexora-MT v4 / آنلاین رایگان) و دوبله زنده فارسی.",
+        "دکمه «نصب کامل دوبله (۱ کلیک)» به‌صورت خودکار موتور شنیداری Whisper، صدای فارسی و مدل ترجمه آفلاین Nexora-MT v4 را یکجا نصب می‌کند.",
+        "انتقال تنظیمات تخصصی (سایز مدل‌ها، کلید API، کلون صدا و CSS زیرنویس) به بخش تاشوی «تنظیمات پیشرفته».",
+      ],
+    },
+    fixes: {
+      en: [
+        "Removed leftover 'Nexora-Voice v1' label confusion and allowed testing Persian dubbing voice immediately once downloaded.",
+        "Added a unified Audio Source selector recommending 'All Computer Audio' for reliable Chrome/YouTube capture.",
+      ],
+      fa: [
+        "حذف برچسب گیج‌کننده v1 و امکان تست صدای دوبله بلافاصله پس از دانلود صدا.",
+        "یکپارچه‌سازی انتخاب منبع صدا با پیشنهاد «کل صدای کامپیوتر» برای ضبط بی‌خطای یوتیوب و مرورگر کروم.",
+      ],
+    },
+  },
+  {
     version: "2.3.1",
     date: "2026-12-14",
     title: {

@@ -3060,3 +3060,104 @@ body,
     inset 2px 3px 5px -1px rgba(255, 255, 255, 0.6),
     inset -2px -2px 5px -1px rgba(255, 255, 255, 0.2);
 }
+
+/* ==========================================================================
+   v2.4.0: Simple-First 1-Click Subtitles & Live Dubbing Hub
+   ========================================================================== */
+.quick-engines-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 620px) {
+  .quick-engines-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quick-engine-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(139, 92, 246, 0.11), rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--island-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.quick-engine-card.is-running {
+  border-color: var(--island-accent);
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.28), 0 8px 24px rgba(10, 6, 30, 0.35);
+}
+
+.quick-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quick-engine-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--island-text);
+}
+
+.quick-engine-sub {
+  font-size: 12px;
+  color: var(--island-muted);
+  line-height: 1.45;
+}
+
+.quick-engine-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.quick-engine-actions .primary-btn,
+.quick-engine-actions .danger-btn {
+  flex: 1;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.quick-audio-bar {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--island-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.advanced-engines-toggle {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--island-border);
+  color: var(--island-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.advanced-engines-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--island-text);
+  border-color: var(--island-accent);
+}
