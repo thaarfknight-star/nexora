@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0] - 2026-12-14
+
+### Nexora-MT v4 Offline Translator (`.nxmt` v3: Deep-Encoder + RoPE + GQA)
+- **Nexora-MT v4 Offline Model (`~57.8 MB`, Per-Row INT8)**: Upgraded the built-in offline English → Persian subtitle & dubbing translator to **Nexora-MT v4** (`12-layer` deep encoder / `2-layer` fast decoder, `d_model=512`, `8 Q heads / 4 KV heads` Grouped-Query Attention, Rotary Position Embeddings `RoPE`, `24k` ByteLevel BPE) hosted on GitHub Release `nexora-mt-v4` with fail-closed SHA-256 verification.
+- **Native Pure-Rust `.nxmt` v3 Engine (`src-tauri/src/nexora_mt.rs`)**: Added full backwards-compatible `.nxmt` v3 support with interleaved RoPE and GQA (while retaining `.nxmt` v1/v2 compatibility) for fast, low-latency CPU decoding.
+- **Automatic Legacy Model Cleanup**: Upgrading to or removing `Nexora-MT v4` automatically removes older `v1`/`v2`/`v3` `.nxmt` model files to reclaim disk space.
+
 ## [2.2.0] - 2026-12-03
 
 ### Unified Custom Setup & Verified Ed25519/SHA-256 Updater

@@ -3371,7 +3371,7 @@ function SettingsView() {
   };
 
   const handleDownloadLocalModel = () => {
-    setDownloadProgress({ percent: 5, stage: "Downloading Nexora-MT v2..." });
+    setDownloadProgress({ percent: 5, stage: "Downloading Nexora-MT v4..." });
     invoke<TranslateEngineStatus>("download_local_translate_model")
       .then((st) => {
         setTranslateStatus(st);

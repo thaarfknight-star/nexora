@@ -2419,7 +2419,7 @@ pub async fn download_local_translate_model(
             &part_path,
             5,
             95,
-            "Downloading Nexora-MT v2 offline model (~51 MB)...",
+            "Downloading Nexora-MT v4 offline model (~58 MB)...",
             &app_clone,
         )?;
         verify_file_sha256(
@@ -2428,9 +2428,11 @@ pub async fn download_local_translate_model(
         )?;
         fs::rename(&part_path, &final_path)
             .map_err(|e| format!("Failed finalizing Nexora-MT model: {e}"))?;
-        let legacy = dir.join(crate::translate_provider::LEGACY_LOCAL_TRANSLATE_MODEL_FILENAME);
-        if legacy.exists() {
-            let _ = fs::remove_file(&legacy);
+        for legacy_name in crate::translate_provider::LEGACY_LOCAL_TRANSLATE_MODEL_FILENAMES {
+            let legacy = dir.join(legacy_name);
+            if legacy.exists() {
+                let _ = fs::remove_file(&legacy);
+            }
         }
         crate::nexora_mt::invalidate_cached_engine();
 
@@ -2475,9 +2477,11 @@ pub fn remove_local_translate_model(
         fs::remove_file(&path).map_err(|e| format!("Failed removing local model: {e}"))?;
         crate::nexora_mt::invalidate_cached_engine();
     }
-    let legacy = dir.join(crate::translate_provider::LEGACY_LOCAL_TRANSLATE_MODEL_FILENAME);
-    if legacy.exists() {
-        let _ = fs::remove_file(&legacy);
+    for legacy_name in crate::translate_provider::LEGACY_LOCAL_TRANSLATE_MODEL_FILENAMES {
+        let legacy = dir.join(legacy_name);
+        if legacy.exists() {
+            let _ = fs::remove_file(&legacy);
+        }
     }
     let st = build_status(&app);
     emit_status_changed(&app, &st);

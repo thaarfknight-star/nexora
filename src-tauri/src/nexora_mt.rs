@@ -1,4 +1,4 @@
-//! Pure-Rust native CPU inference engine for **Nexora-MT v1** (`.nxmt`).
+//! Pure-Rust native CPU inference engine for **Nexora-MT v1–v4** (`.nxmt` v1–v3).
 //!
 //! Matches the exact architecture and binary format exported by
 //! `nexora-mt/train_nexora_mt_colab.ipynb`:
@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 const NXMT_MAGIC: &[u8; 4] = b"NXMT";
 const NXMT_VERSION_MIN: u32 = 1;
-const NXMT_VERSION_MAX: u32 = 2;
+const NXMT_VERSION_MAX: u32 = 3;
 const BEAM_WIDTH: usize = 3;
 const LENGTH_PENALTY_ALPHA: f32 = 0.6;
 const RMS_EPS: f32 = 1e-6;
@@ -29,10 +29,14 @@ pub struct NexoraMtConfig {
     pub vocab_size: usize,
     pub d_model: usize,
     pub n_heads: usize,
+    #[serde(default)]
+    pub n_kv_heads: Option<usize>,
     pub enc_layers: usize,
     pub dec_layers: usize,
     pub ffn_dim: usize,
     pub max_len: usize,
+    #[serde(default)]
+    pub rope_theta: Option<f32>,
     pub pad_id: usize,
     pub bos_id: usize,
     pub eos_id: usize,
@@ -363,12 +367,15 @@ struct DecoderLayerWeights {
     ffn: SwiGluWeights,
 }
 
-/// Loaded native **Nexora-MT v1** translation engine.
+/// Loaded native **Nexora-MT** translation engine (supports `.nxmt` v1/v2/v3).
 pub struct NexoraMtEngine {
     cfg: NexoraMtConfig,
     tokenizer: ByteLevelBpeTokenizer,
     tok_emb: QuantMatrix,
-    pos_emb: QuantMatrix,
+    pos_emb: Option<QuantMatrix>,
+    use_rope: bool,
+    rope_cos: Vec<f32>,
+    rope_sin: Vec<f32>,
     encoder: Vec<EncoderLayerWeights>,
     enc_norm: Vec<f32>,
     decoder: Vec<DecoderLayerWeights>,
@@ -404,27 +411,78 @@ fn add_inplace(dst: &mut [f32], src: &[f32]) {
     }
 }
 
-/// Computes single-query multi-head attention against key/value sequence slices.
+fn precompute_rope(max_len: usize, head_dim: usize, theta: f32) -> (Vec<f32>, Vec<f32>) {
+    let half = head_dim / 2;
+    let mut inv_freq = Vec::with_capacity(half);
+    for j in 0..half {
+        let exp = (2 * j) as f32 / (head_dim as f32);
+        inv_freq.push(1.0 / theta.powf(exp));
+    }
+    let mut cos = Vec::with_capacity(max_len * half);
+    let mut sin = Vec::with_capacity(max_len * half);
+    for pos in 0..max_len {
+        let t = pos as f32;
+        for &f in &inv_freq {
+            let angle = t * f;
+            cos.push(angle.cos());
+            sin.push(angle.sin());
+        }
+    }
+    (cos, sin)
+}
+
+fn apply_rope_inplace(
+    vec: &mut [f32],
+    pos: usize,
+    n_heads: usize,
+    head_dim: usize,
+    rope_cos: &[f32],
+    rope_sin: &[f32],
+) {
+    let half = head_dim / 2;
+    let base = pos * half;
+    if base + half > rope_cos.len() {
+        return;
+    }
+    let cos_row = &rope_cos[base..base + half];
+    let sin_row = &rope_sin[base..base + half];
+    for h in 0..n_heads {
+        let h_off = h * head_dim;
+        for (j, (&c, &s)) in cos_row.iter().zip(sin_row.iter()).enumerate() {
+            let i0 = h_off + 2 * j;
+            let i1 = i0 + 1;
+            let x1 = vec[i0];
+            let x2 = vec[i1];
+            vec[i0] = x1 * c - x2 * s;
+            vec[i1] = x1 * s + x2 * c;
+        }
+    }
+}
+
+/// Computes single-query Multi-Head / Grouped-Query Attention against key/value sequence slices.
 fn mha_single_query(
     q: &[f32],
     keys: &[Vec<f32>],
     values: &[Vec<f32>],
     n_heads: usize,
+    n_kv_heads: usize,
     head_dim: usize,
 ) -> Vec<f32> {
     let d_model = n_heads * head_dim;
     let seq_len = keys.len();
     let inv_sqrt_hd = 1.0 / (head_dim as f32).sqrt();
+    let groups = (n_heads / n_kv_heads.max(1)).max(1);
     let mut concat = vec![0.0f32; d_model];
     let mut scores = vec![0.0f32; seq_len];
 
     for h in 0..n_heads {
-        let h_off = h * head_dim;
-        let q_h = &q[h_off..h_off + head_dim];
+        let q_off = h * head_dim;
+        let kv_off = (h / groups) * head_dim;
+        let q_h = &q[q_off..q_off + head_dim];
 
         let mut max_score = f32::NEG_INFINITY;
         for (t, k_t) in keys.iter().enumerate() {
-            let k_h = &k_t[h_off..h_off + head_dim];
+            let k_h = &k_t[kv_off..kv_off + head_dim];
             let mut dot = 0.0f32;
             for i in 0..head_dim {
                 dot += q_h[i] * k_h[i];
@@ -443,10 +501,10 @@ fn mha_single_query(
         }
         let inv_denom = if denom > 0.0 { 1.0 / denom } else { 0.0 };
 
-        let out_h = &mut concat[h_off..h_off + head_dim];
+        let out_h = &mut concat[q_off..q_off + head_dim];
         for (t, v_t) in values.iter().enumerate() {
             let w = scores[t] * inv_denom;
-            let v_h = &v_t[h_off..h_off + head_dim];
+            let v_h = &v_t[kv_off..kv_off + head_dim];
             for i in 0..head_dim {
                 out_h[i] += w * v_h[i];
             }
@@ -684,7 +742,22 @@ impl NexoraMtEngine {
         };
 
         let tok_emb = load_mat("tok_emb.weight")?;
-        let pos_emb = load_mat("pos_emb.weight")?;
+        let pos_emb = if meta_map.contains_key("pos_emb.weight") {
+            Some(load_mat("pos_emb.weight")?)
+        } else {
+            None
+        };
+        let use_rope = pos_emb.is_none() || header.cfg.rope_theta.is_some();
+        let head_dim = header.cfg.d_model / header.cfg.n_heads.max(1);
+        let (rope_cos, rope_sin) = if use_rope {
+            precompute_rope(
+                header.cfg.max_len,
+                head_dim,
+                header.cfg.rope_theta.unwrap_or(10000.0),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
 
         let mut encoder = Vec::with_capacity(header.cfg.enc_layers);
         for i in 0..header.cfg.enc_layers {
@@ -715,6 +788,9 @@ impl NexoraMtEngine {
             tokenizer,
             tok_emb,
             pos_emb,
+            use_rope,
+            rope_cos,
+            rope_sin,
             encoder,
             enc_norm,
             decoder,
@@ -757,6 +833,7 @@ impl NexoraMtEngine {
 
         let d_model = self.cfg.d_model;
         let n_heads = self.cfg.n_heads;
+        let n_kv_heads = self.cfg.n_kv_heads.unwrap_or(n_heads);
         let head_dim = d_model / n_heads;
         let emb_scale = (d_model as f32).sqrt();
 
@@ -766,8 +843,10 @@ impl NexoraMtEngine {
             .enumerate()
             .map(|(pos, &tok)| {
                 let mut v = self.tok_emb.row_f32(tok, emb_scale);
-                let p = self.pos_emb.row_f32(pos, 1.0);
-                add_inplace(&mut v, &p);
+                if let Some(ref pe) = self.pos_emb {
+                    let p = pe.row_f32(pos, 1.0);
+                    add_inplace(&mut v, &p);
+                }
                 v
             })
             .collect();
@@ -776,15 +855,39 @@ impl NexoraMtEngine {
             let normed: Vec<Vec<f32>> = hidden.iter().map(|h| rms_norm(h, &layer.norm1)).collect();
             let ks: Vec<Vec<f32>> = normed
                 .iter()
-                .map(|h| layer.self_attn.k_proj.matvec(h))
+                .enumerate()
+                .map(|(t, h)| {
+                    let mut k = layer.self_attn.k_proj.matvec(h);
+                    if self.use_rope {
+                        apply_rope_inplace(
+                            &mut k,
+                            t,
+                            n_kv_heads,
+                            head_dim,
+                            &self.rope_cos,
+                            &self.rope_sin,
+                        );
+                    }
+                    k
+                })
                 .collect();
             let vs: Vec<Vec<f32>> = normed
                 .iter()
                 .map(|h| layer.self_attn.v_proj.matvec(h))
                 .collect();
             for (t, h_norm) in normed.iter().enumerate() {
-                let q = layer.self_attn.q_proj.matvec(h_norm);
-                let ctx = mha_single_query(&q, &ks, &vs, n_heads, head_dim);
+                let mut q = layer.self_attn.q_proj.matvec(h_norm);
+                if self.use_rope {
+                    apply_rope_inplace(
+                        &mut q,
+                        t,
+                        n_heads,
+                        head_dim,
+                        &self.rope_cos,
+                        &self.rope_sin,
+                    );
+                }
+                let ctx = mha_single_query(&q, &ks, &vs, n_heads, n_kv_heads, head_dim);
                 let proj = layer.self_attn.o_proj.matvec(&ctx);
                 add_inplace(&mut hidden[t], &proj);
                 let h2 = rms_norm(&hidden[t], &layer.norm2);
@@ -876,27 +979,54 @@ impl NexoraMtEngine {
                 }
                 let cur_tok = *beam.tokens.last().unwrap_or(&self.cfg.bos_id);
                 let mut x = self.tok_emb.row_f32(cur_tok, emb_scale);
-                let p = self.pos_emb.row_f32(step, 1.0);
-                add_inplace(&mut x, &p);
+                if let Some(ref pe) = self.pos_emb {
+                    let p = pe.row_f32(step, 1.0);
+                    add_inplace(&mut x, &p);
+                }
 
                 let mut next_k = beam.self_k;
                 let mut next_v = beam.self_v;
 
                 for (li, layer) in self.decoder.iter().enumerate() {
                     let h1 = rms_norm(&x, &layer.norm1);
-                    let q = layer.self_attn.q_proj.matvec(&h1);
-                    let k = layer.self_attn.k_proj.matvec(&h1);
+                    let mut q = layer.self_attn.q_proj.matvec(&h1);
+                    let mut k = layer.self_attn.k_proj.matvec(&h1);
                     let v = layer.self_attn.v_proj.matvec(&h1);
+                    if self.use_rope {
+                        apply_rope_inplace(
+                            &mut q,
+                            step,
+                            n_heads,
+                            head_dim,
+                            &self.rope_cos,
+                            &self.rope_sin,
+                        );
+                        apply_rope_inplace(
+                            &mut k,
+                            step,
+                            n_kv_heads,
+                            head_dim,
+                            &self.rope_cos,
+                            &self.rope_sin,
+                        );
+                    }
                     next_k[li].push(k);
                     next_v[li].push(v);
-                    let ctx = mha_single_query(&q, &next_k[li], &next_v[li], n_heads, head_dim);
+                    let ctx = mha_single_query(
+                        &q,
+                        &next_k[li],
+                        &next_v[li],
+                        n_heads,
+                        n_kv_heads,
+                        head_dim,
+                    );
                     let proj = layer.self_attn.o_proj.matvec(&ctx);
                     add_inplace(&mut x, &proj);
 
                     let h2 = rms_norm(&x, &layer.norm2);
                     let cq = layer.cross_attn.q_proj.matvec(&h2);
                     let (ref cks, ref cvs) = cross_kv[li];
-                    let cctx = mha_single_query(&cq, cks, cvs, n_heads, head_dim);
+                    let cctx = mha_single_query(&cq, cks, cvs, n_heads, n_kv_heads, head_dim);
                     let cproj = layer.cross_attn.o_proj.matvec(&cctx);
                     add_inplace(&mut x, &cproj);
 
@@ -961,7 +1091,7 @@ static RESIDENT_ENGINE: OnceLock<Mutex<Option<CachedEngine>>> = OnceLock::new();
 /// Loads `model_path` into RAM once and reuses it across subtitle calls.
 pub fn get_or_load_engine(model_path: &Path) -> Result<Arc<NexoraMtEngine>, String> {
     let meta = fs::metadata(model_path)
-        .map_err(|_| "Local Nexora-MT v1 model file is not installed yet.".to_string())?;
+        .map_err(|_| "Local Nexora-MT v4 model file is not installed yet.".to_string())?;
     let file_len = meta.len();
 
     let slot = RESIDENT_ENGINE.get_or_init(|| Mutex::new(None));
@@ -1360,5 +1490,222 @@ mod tests {
         assert_eq!(parts.len(), 3);
         assert!(parts[0].starts_with("This is called"));
         assert!(parts[2].starts_with("Asking deep questions"));
+    }
+
+    #[test]
+    fn loads_synthetic_nxmt_v3_rope_gqa_and_runs_beam_search() {
+        let (b2u, _) = build_byte_level_tables();
+        let mut vocab = serde_json::Map::new();
+        vocab.insert("<pad>".into(), 0.into());
+        vocab.insert("<bos>".into(), 1.into());
+        vocab.insert("<eos>".into(), 2.into());
+        vocab.insert("<unk>".into(), 3.into());
+        for (idx, ch) in b2u.iter().enumerate() {
+            vocab.insert(ch.to_string(), ((idx + 4) as u64).into());
+        }
+        let vocab_size = b2u.len() + 4;
+        let d_model = 8usize;
+        let n_heads = 4usize;
+        let n_kv_heads = 2usize;
+        let kv_dim = n_kv_heads * (d_model / n_heads);
+        let ffn_dim = 16usize;
+        let max_len = 16usize;
+        let tok_json = serde_json::json!({
+            "model": { "vocab": vocab, "merges": [] }
+        })
+        .to_string();
+
+        let mut tensors_meta = Vec::new();
+        let mut payload = Vec::new();
+        fn push_row_mat(
+            tensors_meta: &mut Vec<serde_json::Value>,
+            payload: &mut Vec<u8>,
+            name: &str,
+            rows: usize,
+            cols: usize,
+            fill: i8,
+        ) {
+            let offset = payload.len();
+            for _ in 0..rows {
+                payload.extend_from_slice(&0.01f32.to_le_bytes());
+            }
+            payload.extend(std::iter::repeat_n(fill as u8, rows * cols));
+            let nbytes = rows * 4 + rows * cols;
+            tensors_meta.push(serde_json::json!({
+                "name": name,
+                "shape": [rows, cols],
+                "dtype": "i8_row",
+                "scale": 1.0,
+                "offset": offset,
+                "nbytes": nbytes
+            }));
+        }
+        fn push_vec(
+            tensors_meta: &mut Vec<serde_json::Value>,
+            payload: &mut Vec<u8>,
+            name: &str,
+            len: usize,
+        ) {
+            let offset = payload.len();
+            let one = f32_to_f16_one();
+            for _ in 0..len {
+                payload.extend_from_slice(&one);
+            }
+            tensors_meta.push(serde_json::json!({
+                "name": name,
+                "shape": [len],
+                "dtype": "f16",
+                "scale": 1.0,
+                "offset": offset,
+                "nbytes": len * 2
+            }));
+        }
+
+        let m = &mut tensors_meta;
+        let b = &mut payload;
+        push_row_mat(m, b, "tok_emb.weight", vocab_size, d_model, 1);
+        push_vec(m, b, "encoder.0.norm1.weight", d_model);
+        push_row_mat(
+            m,
+            b,
+            "encoder.0.self_attn.q_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "encoder.0.self_attn.k_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "encoder.0.self_attn.v_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "encoder.0.self_attn.o_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_vec(m, b, "encoder.0.norm2.weight", d_model);
+        push_row_mat(m, b, "encoder.0.ffn.w_gate.weight", ffn_dim, d_model, 1);
+        push_row_mat(m, b, "encoder.0.ffn.w_up.weight", ffn_dim, d_model, 1);
+        push_row_mat(m, b, "encoder.0.ffn.w_down.weight", d_model, ffn_dim, 1);
+        push_vec(m, b, "enc_norm.weight", d_model);
+
+        push_vec(m, b, "decoder.0.norm1.weight", d_model);
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.self_attn.q_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.self_attn.k_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.self_attn.v_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.self_attn.o_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_vec(m, b, "decoder.0.norm2.weight", d_model);
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.cross_attn.q_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.cross_attn.k_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.cross_attn.v_proj.weight",
+            kv_dim,
+            d_model,
+            1,
+        );
+        push_row_mat(
+            m,
+            b,
+            "decoder.0.cross_attn.o_proj.weight",
+            d_model,
+            d_model,
+            1,
+        );
+        push_vec(m, b, "decoder.0.norm3.weight", d_model);
+        push_row_mat(m, b, "decoder.0.ffn.w_gate.weight", ffn_dim, d_model, 1);
+        push_row_mat(m, b, "decoder.0.ffn.w_up.weight", ffn_dim, d_model, 1);
+        push_row_mat(m, b, "decoder.0.ffn.w_down.weight", d_model, ffn_dim, 1);
+        push_vec(m, b, "dec_norm.weight", d_model);
+
+        let header_json = serde_json::json!({
+            "cfg": {
+                "arch": "nexora-mt-v4-deep-enc",
+                "vocab_size": vocab_size,
+                "d_model": d_model,
+                "n_heads": n_heads,
+                "n_kv_heads": n_kv_heads,
+                "enc_layers": 1,
+                "dec_layers": 1,
+                "ffn_dim": ffn_dim,
+                "max_len": max_len,
+                "rope_theta": 10000.0,
+                "pad_id": 0,
+                "bos_id": 1,
+                "eos_id": 2
+            },
+            "tokenizer_json": tok_json,
+            "tensors": tensors_meta
+        })
+        .to_string();
+
+        let mut file_bytes = Vec::new();
+        file_bytes.extend_from_slice(NXMT_MAGIC);
+        file_bytes.extend_from_slice(&3u32.to_le_bytes());
+        file_bytes.extend_from_slice(&(header_json.len() as u32).to_le_bytes());
+        file_bytes.extend_from_slice(header_json.as_bytes());
+        file_bytes.extend_from_slice(&payload);
+
+        let engine = NexoraMtEngine::from_bytes(&file_bytes).expect("synthetic .nxmt v3 loads");
+        assert!(engine.use_rope);
+        assert!(engine.pos_emb.is_none());
+        let _out = engine.translate("Hello Nexora v4", 6);
     }
 }

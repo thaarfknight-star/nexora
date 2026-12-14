@@ -17,6 +17,34 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-14",
+    title: {
+      en: "NEXORA 2.3 — Nexora-MT v4 Offline Translator (RoPE + GQA)",
+      fa: "نکسورا ۲.۳ — مدل ترجمه آفلاین Nexora-MT v4 (معماری RoPE + GQA)",
+    },
+    features: {
+      en: [
+        "Upgraded the built-in offline English → Persian subtitle & dubbing model to Nexora-MT v4 (~57.8 MB, Per-Row INT8 .nxmt v3) with a 12-layer deep encoder, 2-layer fast decoder, Grouped-Query Attention (GQA), and RoPE.",
+        "Added native pure-Rust .nxmt v3 inference support (RoPE + GQA) in nexora_mt.rs while keeping full backwards compatibility with v1/v2 models.",
+        "One-click Download / Update in Settings → Engines with fail-closed SHA-256 verification and automatic cleanup of older v1/v2 model files.",
+      ],
+      fa: [
+        "ارتقای مدل ترجمه آفلاین انگلیسی به فارسی (زیرنویس و دوبله زنده) به Nexora-MT v4 (حدود ۵۷.۸ مگابایت، فرمت .nxmt v3) با انکودر عمیق ۱۲ لایه، دیکودر سریع ۲ لایه، معماری GQA و RoPE.",
+        "افزودن پشتیبانی کامل از فرمت .nxmt v3 (RoPE + GQA) در موتور بومی Rust با حفظ سازگاری با نسخه‌های قبلی.",
+        "دانلود و آپدیت تک‌کلیکی در تنظیمات موتورها با تایید SHA-256 و پاکسازی خودکار فایل‌های مدل قدیمی v1 و v2.",
+      ],
+    },
+    fixes: {
+      en: [
+        "Updated offline translation labels and progress indicators across Settings and Dynamic Island for Nexora-MT v4.",
+      ],
+      fa: [
+        "به‌روزرسانی برچسب‌ها و وضعیت دانلود موتور ترجمه آفلاین در تنظیمات و داینامیک آیلند برای نسخه Nexora-MT v4.",
+      ],
+    },
+  },
+  {
     version: "2.2.0",
     date: "2026-12-03",
     title: {
