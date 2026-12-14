@@ -233,7 +233,8 @@ pub mod silero {
                 input_buf.extend_from_slice(samples_512);
                 input_buf.resize(64 + 512, 0.0);
             }
-            self.context.copy_from_slice(&input_buf[input_buf.len() - 64..]);
+            self.context
+                .copy_from_slice(&input_buf[input_buf.len() - 64..]);
 
             let input_t = Tensor::from_array(([1usize, input_buf.len()], input_buf))
                 .map_err(|e| format!("input tensor err: {e}"))?;
@@ -317,7 +318,10 @@ pub mod silero {
         }
 
         fn flush(&mut self) -> Option<SpeechSegment> {
-            if self.in_speech && self.speech_ms >= self.cfg.min_speech_ms && !self.active_buf.is_empty() {
+            if self.in_speech
+                && self.speech_ms >= self.cfg.min_speech_ms
+                && !self.active_buf.is_empty()
+            {
                 self.in_speech = false;
                 let id = self.next_id;
                 self.next_id += 1;
@@ -350,7 +354,11 @@ mod tests {
         let mut emitted = Vec::new();
         // 10 chunks silence, 20 chunks speech (640 ms), 20 chunks silence (640 ms)
         for i in 0..50u64 {
-            let amp = if (10..30).contains(&i) { 0.2f32 } else { 0.0f32 };
+            let amp = if (10..30).contains(&i) {
+                0.2f32
+            } else {
+                0.0f32
+            };
             let chunk = AudioChunk {
                 seq: i,
                 start_ms: i * 32,

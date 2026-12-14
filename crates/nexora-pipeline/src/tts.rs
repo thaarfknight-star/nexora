@@ -65,9 +65,7 @@ impl BacklogController {
         .min(self.max_speed);
 
         self.current_speed += self.smoothing_alpha * (target - self.current_speed);
-        self.current_speed = self
-            .current_speed
-            .clamp(MIN_DUBBING_SPEED, self.max_speed);
+        self.current_speed = self.current_speed.clamp(MIN_DUBBING_SPEED, self.max_speed);
         self.current_speed
     }
 
@@ -557,6 +555,9 @@ mod tests {
         assert_eq!(pipe_metrics.dropped_dubbing_jobs, 0);
         assert!(dub_metrics.max_speed_applied <= MAX_DUBBING_SPEED);
         assert!(d.duck_calls >= 1);
-        assert!(!d.is_ducked, "ducker must restore background volume on drain");
+        assert!(
+            !d.is_ducked,
+            "ducker must restore background volume on drain"
+        );
     }
 }

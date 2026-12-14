@@ -295,7 +295,9 @@ impl SharedPipeline {
                         subtitle_latency_ms: total_ms,
                     })
                     .map_err(|e| format!("MT->Dubbing channel closed: {e}"))?;
-                    cnt_mt.dubbing_jobs_delivered.fetch_add(1, Ordering::Relaxed);
+                    cnt_mt
+                        .dubbing_jobs_delivered
+                        .fetch_add(1, Ordering::Relaxed);
                 }
             }
             Ok(())
@@ -366,14 +368,8 @@ pub mod wasapi_capture {
             let mut audio_client =
                 wasapi::AudioClient::new_application_loopback_client(pid, include_tree)
                     .map_err(|e| format!("WASAPI loopback init failed: {e}"))?;
-            let desired = wasapi::WaveFormat::new(
-                32,
-                32,
-                &wasapi::SampleType::Float,
-                48_000,
-                2,
-                None,
-            );
+            let desired =
+                wasapi::WaveFormat::new(32, 32, &wasapi::SampleType::Float, 48_000, 2, None);
             let mode = wasapi::StreamMode::EventsShared {
                 autoconvert: true,
                 buffer_duration_hns: 200_000,
@@ -445,8 +441,7 @@ pub mod wasapi_capture {
                             .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                             .collect();
                         let mono = downmix_to_mono(&floats, self.channels);
-                        let resampled =
-                            resample_sinc(&mono, self.src_rate, TARGET_SAMPLE_RATE);
+                        let resampled = resample_sinc(&mono, self.src_rate, TARGET_SAMPLE_RATE);
                         self.out_ring.extend(resampled);
                     }
                 }

@@ -49,7 +49,11 @@ pub fn resample_sinc(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
             acc += (input[k as usize] as f64) * w;
             w_sum += w;
         }
-        let sample = if w_sum.abs() > 1e-12 { acc / w_sum } else { 0.0 };
+        let sample = if w_sum.abs() > 1e-12 {
+            acc / w_sum
+        } else {
+            0.0
+        };
         out.push(sample.clamp(-1.0, 1.0) as f32);
     }
     out
@@ -77,13 +81,13 @@ mod tests {
             .map(|i| (2.0 * std::f32::consts::PI * 12_000.0 * (i as f32 / 48_000.0)).sin())
             .collect();
         let out = resample_sinc(&input, 48_000, 16_000);
-        let rms = (out[64..out.len() - 64]
-            .iter()
-            .map(|s| s * s)
-            .sum::<f32>()
+        let rms = (out[64..out.len() - 64].iter().map(|s| s * s).sum::<f32>()
             / (out.len() - 128) as f32)
             .sqrt();
-        assert!(rms < 0.08, "Expected strong anti-aliasing attenuation, got rms={rms}");
+        assert!(
+            rms < 0.08,
+            "Expected strong anti-aliasing attenuation, got rms={rms}"
+        );
     }
 
     #[test]

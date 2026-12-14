@@ -117,8 +117,14 @@ pub mod whisper {
             let path_str = model_path
                 .to_str()
                 .ok_or_else(|| "Invalid UTF-8 whisper model path".to_string())?;
-            let ctx = WhisperContext::new_with_params(path_str, WhisperContextParameters::default())
-                .map_err(|e| format!("Failed to load whisper model {}: {e:?}", model_path.display()))?;
+            let ctx =
+                WhisperContext::new_with_params(path_str, WhisperContextParameters::default())
+                    .map_err(|e| {
+                        format!(
+                            "Failed to load whisper model {}: {e:?}",
+                            model_path.display()
+                        )
+                    })?;
             Ok(Self {
                 ctx,
                 threads: threads.clamp(1, 8) as i32,

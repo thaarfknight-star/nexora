@@ -52,9 +52,7 @@ pub fn word_error_rate(reference: &str, hypothesis: &str) -> (usize, usize, f64)
         curr[0] = i;
         for j in 1..=n {
             let cost = usize::from(r[i - 1] != h[j - 1]);
-            curr[j] = (prev[j] + 1)
-                .min(curr[j - 1] + 1)
-                .min(prev[j - 1] + cost);
+            curr[j] = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
         }
         std::mem::swap(&mut prev, &mut curr);
     }

@@ -156,7 +156,10 @@ impl SentenceSegmenter {
         let mut word_start = 0usize;
 
         for (idx, ch) in self.buffer.char_indices() {
-            if matches!(ch, ',' | ';' | ':' | '—') && words_seen >= 6 && words_seen <= self.cfg.max_words {
+            if matches!(ch, ',' | ';' | ':' | '—')
+                && words_seen >= 6
+                && words_seen <= self.cfg.max_words
+            {
                 best_punct = Some(idx + ch.len_utf8());
             }
             if ch.is_whitespace() {
@@ -208,10 +211,7 @@ mod tests {
         let out = seg.push_text("Dr. Smith released version 2.4 today! Are you ready?", 0);
         assert_eq!(
             out,
-            vec![
-                "Dr. Smith released version 2.4 today!",
-                "Are you ready?"
-            ]
+            vec!["Dr. Smith released version 2.4 today!", "Are you ready?"]
         );
         assert_eq!(seg.flush(), None);
     }

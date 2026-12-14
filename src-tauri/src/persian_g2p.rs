@@ -382,7 +382,10 @@ mod tests {
         assert!(s.contains("بیست و پنج درصد"), "got: {s}");
 
         let persian_digits = enhance_persian_for_tts("پینگ ۱۲۳ میلی‌ثانیه است");
-        assert!(persian_digits.contains("صد و بیست و سه"), "got: {persian_digits}");
+        assert!(
+            persian_digits.contains("صد و بیست و سه"),
+            "got: {persian_digits}"
+        );
 
         let decimal = enhance_persian_for_tts("سرعت 1.35 برابر و نسخه 3.5");
         assert!(decimal.contains("یک ممیز سی و پنج"), "got: {decimal}");

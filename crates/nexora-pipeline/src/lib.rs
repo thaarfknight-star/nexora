@@ -576,8 +576,8 @@ pub struct MtEvalRow {
 }
 
 pub fn load_eval_set(path: &Path) -> Result<Vec<EvalSentence>, String> {
-    let file = File::open(path)
-        .map_err(|e| format!("Failed to open eval set {}: {e}", path.display()))?;
+    let file =
+        File::open(path).map_err(|e| format!("Failed to open eval set {}: {e}", path.display()))?;
     let reader = BufReader::new(file);
     let mut out = Vec::new();
     for (idx, line) in reader.lines().enumerate() {
@@ -630,8 +630,11 @@ pub fn write_comparison_markdown(
 
     let mut f = File::create(out_path)
         .map_err(|e| format!("Failed to create {}: {e}", out_path.display()))?;
-    writeln!(f, "# Phase 2 MT Comparison Report (100-Sentence Eval Set)\n")
-        .map_err(|e| e.to_string())?;
+    writeln!(
+        f,
+        "# Phase 2 MT Comparison Report (100-Sentence Eval Set)\n"
+    )
+    .map_err(|e| e.to_string())?;
     writeln!(f, "| Model | Sentences | p50 (ms) | p95 (ms) | max (ms) |")
         .map_err(|e| e.to_string())?;
     writeln!(f, "|---|---:|---:|---:|---:|").map_err(|e| e.to_string())?;

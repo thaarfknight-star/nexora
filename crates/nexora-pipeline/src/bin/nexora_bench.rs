@@ -83,10 +83,7 @@ fn build_vad(silero_path: Option<&PathBuf>) -> Result<Box<dyn VadEngine>, String
     Ok(Box::new(AdaptiveSpectralVad::new(VadConfig::default())))
 }
 
-fn build_stt(
-    whisper_path: Option<&PathBuf>,
-    threads: usize,
-) -> Result<Box<dyn SttEngine>, String> {
+fn build_stt(whisper_path: Option<&PathBuf>, threads: usize) -> Result<Box<dyn SttEngine>, String> {
     #[cfg(feature = "stt-whisper")]
     if let Some(p) = whisper_path {
         let s = nexora_pipeline::stt::whisper::WhisperInProcessStt::from_file(p, threads)?;
@@ -157,7 +154,10 @@ fn run_wav_mode(
     );
 
     let vad = BoxedVad(build_vad(silero_path.as_ref())?);
-    let stt = BoxedStt(build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?);
+    let stt = BoxedStt(build_stt(
+        whisper_path.as_ref(),
+        info.recommended_ml_threads,
+    )?);
     let mt = BoxedMt(build_mt(nxmt_path.as_ref())?);
 
     let summary = run_audio_pipeline(
@@ -217,7 +217,10 @@ fn run_soak_30m_mode(
     }
 
     let vad = BoxedVad(build_vad(silero_path.as_ref())?);
-    let stt = BoxedStt(build_stt(whisper_path.as_ref(), info.recommended_ml_threads)?);
+    let stt = BoxedStt(build_stt(
+        whisper_path.as_ref(),
+        info.recommended_ml_threads,
+    )?);
     let mt = BoxedMt(build_mt(nxmt_path.as_ref())?);
 
     let t0 = Instant::now();
@@ -452,7 +455,12 @@ fn main() {
             if args.len() < 2 {
                 Err("Missing path after --wav".to_string())
             } else {
-                run_wav_mode(PathBuf::from(&args[1]), nxmt_path, whisper_path, silero_path)
+                run_wav_mode(
+                    PathBuf::from(&args[1]),
+                    nxmt_path,
+                    whisper_path,
+                    silero_path,
+                )
             }
         }
         "--generate-sample-wav" => {
