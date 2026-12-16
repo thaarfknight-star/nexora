@@ -46,8 +46,15 @@ def extract_notes(version: str) -> str:
     return f"Nexora v{version}"
 
 def ensure_release(tag: str, name: str, body: str):
-    releases = gh_api("GET", f"/repos/{OWNER_REPO}/releases?per_page=30")
-    rel = next((r for r in releases if r.get("tag_name") == tag), None)
+    rel = None
+    try:
+        rel = gh_api("GET", f"/repos/{OWNER_REPO}/releases/tags/{tag}")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    if not rel:
+        releases = gh_api("GET", f"/repos/{OWNER_REPO}/releases?per_page=100")
+        rel = next((r for r in releases if r.get("tag_name") == tag), None)
     if not rel:
         return gh_api("POST", f"/repos/{OWNER_REPO}/releases", {
             "tag_name": tag,

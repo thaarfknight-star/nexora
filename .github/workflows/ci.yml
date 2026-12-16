@@ -57,6 +57,7 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      should_release: ${{ steps.tag.outputs.should_release }}
 
     steps:
       - uses: actions/checkout@v4
@@ -72,19 +73,21 @@ jobs:
           if git rev-parse "$TAG" >/dev/null 2>&1; then
             if [ "$(git rev-parse "${TAG}^{commit}" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
               echo "Tag $TAG already exists on HEAD"
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
             else
-              echo "::error::Tag $TAG already exists on a different commit; bump version instead of moving tags."
-              exit 1
+              echo "Tag $TAG already exists on an earlier commit; skipping release for non-version commit."
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
             fi
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -a "$TAG" -m "Release $TAG"
             git push origin "$TAG"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
           fi
 
   build-windows:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
     needs: [ci, prepare-tag]
     runs-on: windows-latest
     permissions:
@@ -131,7 +134,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.prepare-tag.outputs.should_release == 'true'
     needs: [prepare-tag, build-windows]
     runs-on: ubuntu-latest
     permissions:
