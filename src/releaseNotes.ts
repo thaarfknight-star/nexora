@@ -17,6 +17,32 @@ export interface ReleaseEntry {
 
 export const RELEASE_NOTES: readonly ReleaseEntry[] = [
   {
+    version: "2.4.1",
+    date: "2026-12-16",
+    title: {
+      en: "NEXORA 2.4.1 — UI/UX Craft, Contrast & Accessibility Polish",
+      fa: "نکسورا ۲.۴.۱ — بهینه‌سازی رابط کاربری، کنتراست و دسترس‌پذیری",
+    },
+    features: {
+      en: [
+        "Upgraded OLED dark theme contrast tokens for WCAG AA readability, added subtle 1px specular highlights on cards, and refined dark scrollbars and text selection.",
+        "Applied tabular numerals (tabular-nums) across timers, progress indicators, and numeric readouts, plus refined heading typography and tactile button micro-interactions.",
+      ],
+      fa: [
+        "بهبود کنتراست تم تاریک OLED مطابق استاندارد WCAG AA، افزودن لبه‌های ظریف نورانی به کارت‌ها و یکدست‌سازی اسکرول‌بار و رنگ انتخاب متن.",
+        "اعمال اعداد هم‌عرض (tabular-nums) برای تایمرها و شمارنده‌ها، بهبود تایپوگرافی تیترها و بازخورد لمسی دکمه‌ها.",
+      ],
+    },
+    fixes: {
+      en: [
+        "Added universal :focus-visible keyboard focus rings across all interactive controls and hardened prefers-reduced-motion support.",
+      ],
+      fa: [
+        "افزودن حلقه فوکوس کیبورد (:focus-visible) برای تمام کنترل‌ها و تکمیل پشتیبانی از کاهش حرکت (prefers-reduced-motion).",
+      ],
+    },
+  },
+  {
     version: "2.4.0",
     date: "2026-12-14",
     title: {
