@@ -3161,3 +3161,76 @@ body,
   color: var(--island-text);
   border-color: var(--island-accent);
 }
+
+
+/* === NEXORA v2.4.1 UI/UX CRAFT POLISH (ui-ux-pro-max + taste-skill + impeccable) === */
+::selection {
+  background: rgba(113, 59, 255, 0.34);
+  color: #f4f2ff;
+}
+
+/* Refined thin dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(244, 242, 255, 0.16);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.38);
+}
+
+/* Tabular numerals for timers, meters, counters, and progress readouts */
+.timer-display,
+.media-time,
+.progress-percent,
+.stat-value,
+.badge,
+.pill-counter,
+time,
+[data-tabular="true"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp editorial typography for headings */
+h1, h2, h3, .settings-title, .modal-title {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Accessible keyboard focus rings */
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--nx-focus-ring);
+}
+
+/* Tactile micro-interactions without layout shift */
+button:not(:disabled):active,
+.advanced-engines-toggle:active {
+  transform: scale(0.985);
+}
+
+.quick-audio-bar,
+.settings-card,
+.integration-card {
+  box-shadow: var(--nx-inner-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

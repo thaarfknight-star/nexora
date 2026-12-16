@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.1] - 2026-12-16
+
+### Improved
+- **UI/UX Craft & Accessibility Polish**: Upgraded OLED dark surface contrast tokens (`--nx-text-muted` raised for WCAG AA legibility), added inner 1px specular surface highlights, refined palette-matched scrollbars and `::selection` highlights, and enforced `color-scheme: dark`.
+- **Typography & Micro-Interactions**: Applied `tabular-nums` to timers, meters, counters, and badges; tightened editorial heading tracking (`-0.015em`); added subtle tactile press feedback (`scale(0.985)`) on interactive controls.
+- **Keyboard Accessibility & Reduced Motion**: Added consistent `:focus-visible` focus rings across all buttons, inputs, selects, and links, plus comprehensive `prefers-reduced-motion` hardening.
+
 ## [2.4.0] - 2026-12-14
 
 ### Simple-First 1-Click Subtitles & Live Dubbing UI

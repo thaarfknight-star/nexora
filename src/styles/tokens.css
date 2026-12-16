@@ -18,7 +18,7 @@
 
   --nx-text-primary: #f4f2ff;
   --nx-text-secondary: #a6a1b8;
-  --nx-text-muted: #76728a;
+  --nx-text-muted: #938eaa;
 
   /* Semantic Status */
   --nx-success: #34d399;
@@ -27,7 +27,7 @@
   --nx-info: #38bdf8;
 
   /* Borders & Hairlines */
-  --nx-border-subtle: rgba(244, 242, 255, 0.08);
+  --nx-border-subtle: rgba(244, 242, 255, 0.09);
   --nx-border-default: rgba(244, 242, 255, 0.14);
   --nx-border-strong: rgba(244, 242, 255, 0.24);
 
@@ -63,6 +63,12 @@
   --nx-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.36);
   --nx-shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.48);
 
+  /* Focus & Surface Polish */
+  --nx-focus-ring: 0 0 0 2px rgba(9, 10, 15, 0.9), 0 0 0 4px rgba(167, 139, 250, 0.65);
+  --nx-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
   /* User-customizable accent override (defaults to Electric Indigo) */
   --nx-user-accent: var(--nx-accent-primary);
+  color-scheme: dark;
 }
+
