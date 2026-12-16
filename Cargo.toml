@@ -3,6 +3,7 @@ members = [
   "src-tauri",
   "crates/nexora-installer-core",
   "crates/nexora-setup",
+  "crates/nexora-pipeline",
 ]
 resolver = "2"
 

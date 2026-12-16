@@ -1,0 +1,100 @@
+{"id": 1, "category": "games", "en": "He's one shot behind the wooden crate on B site, push him now!"}
+{"id": 2, "category": "games", "en": "Don't peek mid, their sniper is holding that angle with an AWP."}
+{"id": 3, "category": "games", "en": "Rotate back to A, they faked the execute and planted near spawn."}
+{"id": 4, "category": "games", "en": "My ultimate is at ninety-five percent, give me three seconds before we engage."}
+{"id": 5, "category": "games", "en": "Drop me a rifle if you have extra cash, I'm completely broke this round."}
+{"id": 6, "category": "games", "en": "Watch the flank on the left stairwell, I just heard footsteps."}
+{"id": 7, "category": "games", "en": "Flash me through the smoke and I'll swing wide to clear the corner."}
+{"id": 8, "category": "games", "en": "This boss enters phase two at thirty percent health, so save your dodge rolls."}
+{"id": 9, "category": "games", "en": "I ran out of stamina right before the parry window and got deleted."}
+{"id": 10, "category": "games", "en": "We need a healer or a tank, nobody on this team has any crowd control."}
+{"id": 11, "category": "games", "en": "Ping the loot crate before you leave, I still need level three armor."}
+{"id": 12, "category": "games", "en": "The storm circle is closing fast, grab the truck and head north."}
+{"id": 13, "category": "games", "en": "Wait, how did that headshot not register? My ping must be spiking again."}
+{"id": 14, "category": "games", "en": "Stack on the objective and don't chase kills outside the capture zone."}
+{"id": 15, "category": "games", "en": "Nice clutch! You won a one-versus-four with twelve HP left."}
+{"id": 16, "category": "games", "en": "Can you revive me behind the rock? I'm bleeding out fast."}
+{"id": 17, "category": "games", "en": "Craft a fire resistance potion before entering the volcanic cavern."}
+{"id": 18, "category": "games", "en": "Hold your grenades until they rush through the narrow choke point."}
+{"id": 19, "category": "games", "en": "I accidentally cancelled my reload animation and lost the gunfight."}
+{"id": 20, "category": "games", "en": "Let's queue one more ranked match and then call it a night."}
+{"id": 21, "category": "games", "en": "The stealth mission fails instantly if any guard spots you under the floodlights."}
+{"id": 22, "category": "games", "en": "Check the minimap, two enemies just crossed the river toward our base."}
+{"id": 23, "category": "games", "en": "That patch totally nerfed my favorite shotgun into the ground."}
+{"id": 24, "category": "games", "en": "Switch to burst fire at long range so the recoil doesn't kick vertically."}
+{"id": 25, "category": "games", "en": "Gg everyone, that overtime comeback was honestly insane."}
+{"id": 26, "category": "streams", "en": "What is up chat, welcome back to the stream! Can you hear my mic okay?"}
+{"id": 27, "category": "streams", "en": "Hold on, let me turn the game volume down a bit so it doesn't drown out my voice."}
+{"id": 28, "category": "streams", "en": "Thank you so much for the five gifted subs, you're an absolute legend!"}
+{"id": 29, "category": "streams", "en": "Wait, clip that! Someone please clip that before I forget what just happened."}
+{"id": 30, "category": "streams", "en": "No backseating in chat today, guys, I want to solve this puzzle blind."}
+{"id": 31, "category": "streams", "en": "Sorry for the dropped frames, my upload bitrate just tanked for ten seconds."}
+{"id": 32, "category": "streams", "en": "I'll be right back in two minutes, I need to refill my water bottle."}
+{"id": 33, "category": "streams", "en": "Let's run a quick poll to see which game we should play after this match."}
+{"id": 34, "category": "streams", "en": "Shoutout to the moderators for keeping chat clean while things got chaotic."}
+{"id": 35, "category": "streams", "en": "If you're lurking in the background while studying, appreciate you being here."}
+{"id": 36, "category": "streams", "en": "We're doing a twelve-hour subathon this Friday starting at six PM."}
+{"id": 37, "category": "streams", "en": "Oops, I forgot to switch scenes, you guys were staring at my starting screen."}
+{"id": 38, "category": "streams", "en": "Drop a one in chat if the audio is in sync with the facecam."}
+{"id": 39, "category": "streams", "en": "Today's video is not sponsored, I bought this microphone with my own money."}
+{"id": 40, "category": "streams", "en": "Before we wrap up, let's raid a smaller channel playing the same game."}
+{"id": 41, "category": "streams", "en": "I'm reading every donation message between rounds, so don't think I missed yours."}
+{"id": 42, "category": "streams", "en": "My Discord notification just went off on stream, let me enable Do Not Disturb."}
+{"id": 43, "category": "streams", "en": "Chat, stop spamming that emote, you're going to break the overlay."}
+{"id": 44, "category": "streams", "en": "We just hit ten thousand followers on the channel, thank you all so much."}
+{"id": 45, "category": "streams", "en": "Let me zoom in on the browser tab so everyone on mobile can read the text."}
+{"id": 46, "category": "streams", "en": "I'll upload the full VOD to YouTube tomorrow morning with timestamps."}
+{"id": 47, "category": "streams", "en": "Wait, is the background music too loud or does the mix sound balanced?"}
+{"id": 48, "category": "streams", "en": "Don't forget to hit the bell icon if you want alerts when we go live."}
+{"id": 49, "category": "streams", "en": "Someone just asked what headset I'm using; type exclamation mark gear in chat."}
+{"id": 50, "category": "streams", "en": "Alright chat, I'm heading out—take care of yourselves and see you tomorrow!"}
+{"id": 51, "category": "tech", "en": "The compiler rejected this borrow because the reference outlives the local buffer."}
+{"id": 52, "category": "tech", "en": "Switch from an unbounded channel to a bounded FIFO queue so memory stays flat."}
+{"id": 53, "category": "tech", "en": "Running a quantized int8 model on CPU cuts RAM usage almost in half."}
+{"id": 54, "category": "tech", "en": "Make sure you verify the SHA-256 checksum before executing any downloaded binary."}
+{"id": 55, "category": "tech", "en": "We moved the audio capture to a dedicated thread so the UI never stutters."}
+{"id": 56, "category": "tech", "en": "Latency looks fine on average, but the ninety-fifth percentile spikes above two seconds."}
+{"id": 57, "category": "tech", "en": "Disable telemetry completely; offline mode should never open an outbound socket."}
+{"id": 58, "category": "tech", "en": "Resampling from forty-eight kilohertz to sixteen kilohertz needs an anti-aliasing filter."}
+{"id": 59, "category": "tech", "en": "Spawning a child process per sentence wastes hundreds of milliseconds reloading weights."}
+{"id": 60, "category": "tech", "en": "Check the GitHub Actions log to see why Clippy failed on Windows."}
+{"id": 61, "category": "tech", "en": "Our SQLite database uses WAL mode and FTS5 for sub-millisecond full-text search."}
+{"id": 62, "category": "tech", "en": "Update your GPU driver first if NVML returns an unknown error on startup."}
+{"id": 63, "category": "tech", "en": "This benchmark measures cold-start load time separately from steady-state inference."}
+{"id": 64, "category": "tech", "en": "Never commit your personal access token to a public repository by mistake."}
+{"id": 65, "category": "tech", "en": "Rebase your feature branch onto main and resolve the merge conflict cleanly."}
+{"id": 66, "category": "tech", "en": "The new Ryzen processor handles eight concurrent worker threads without thermal throttling."}
+{"id": 67, "category": "tech", "en": "Use a ring buffer between the WASAPI callback and the VAD worker."}
+{"id": 68, "category": "tech", "en": "JSON serialization is fine for config files, not for streaming raw PCM frames."}
+{"id": 69, "category": "tech", "en": "If the mutex gets poisoned after a panic, log the error and shut down gracefully."}
+{"id": 70, "category": "tech", "en": "Let's profile the hot loop with flamegraphs before optimizing anything blindly."}
+{"id": 71, "category": "tech", "en": "Distilling a three-billion-parameter teacher into a compact student keeps latency low."}
+{"id": 72, "category": "tech", "en": "Check the model license carefully—non-commercial weights can't ship in a commercial app."}
+{"id": 73, "category": "tech", "en": "Tauri v2 lets us ship a ten-megabyte native installer instead of bundling Chromium."}
+{"id": 74, "category": "tech", "en": "Pin the exact crate version in Cargo.toml so builds stay reproducible next year."}
+{"id": 75, "category": "tech", "en": "Unit tests pass locally, now let's run a thirty-minute soak test for memory leaks."}
+{"id": 76, "category": "slang", "en": "Bro, no way you actually pulled that off on your very first try!"}
+{"id": 77, "category": "slang", "en": "Honestly, this update is low-key the best thing they've shipped all year."}
+{"id": 78, "category": "slang", "en": "Not gonna lie, I was totally cooked until my teammate bailed me out."}
+{"id": 79, "category": "slang", "en": "That move was kinda sus, let's watch the replay in slow motion."}
+{"id": 80, "category": "slang", "en": "Hold up, let him cook—I think he actually knows what he's doing."}
+{"id": 81, "category": "slang", "en": "My bad, I completely zoned out for a second there. What did you say?"}
+{"id": 82, "category": "slang", "en": "That boss fight is straight-up unfair, I'm about to rage quit."}
+{"id": 83, "category": "slang", "en": "For real though, how does this run so smooth on a five-year-old laptop?"}
+{"id": 84, "category": "slang", "en": "Wait a sec, I'm dead—did he really just walk straight off the cliff?"}
+{"id": 85, "category": "slang", "en": "Say less, I'm hopping on Discord right now and grabbing my headset."}
+{"id": 86, "category": "slang", "en": "This soundtrack slaps way harder than it has any right to."}
+{"id": 87, "category": "slang", "en": "Okay, I'm officially hyped—that trailer looks clean as heck."}
+{"id": 88, "category": "slang", "en": "Don't sweat it, we'll bounce back next round and take the win."}
+{"id": 89, "category": "slang", "en": "You're trolling right now, there's zero chance that shortcut actually works."}
+{"id": 90, "category": "slang", "en": "I'm exhausted, my brain is completely fried after debugging for six hours."}
+{"id": 91, "category": "slang", "en": "No cap, that's probably the cleanest UI redesign I've seen in months."}
+{"id": 92, "category": "slang", "en": "Whoa, chill out! You don't need to yell into the microphone."}
+{"id": 93, "category": "slang", "en": "It is what it is—we take those small wins and keep grinding."}
+{"id": 94, "category": "slang", "en": "Dude, stop flexing your frame rate while I'm stuck at forty FPS."}
+{"id": 95, "category": "slang", "en": "That plot twist came out of nowhere and blew my mind."}
+{"id": 96, "category": "slang", "en": "Alright bet, if you beat this level hitless I'll gift ten subs."}
+{"id": 97, "category": "slang", "en": "I'm kinda burnt out on battle royales lately, let's try a co-op RPG."}
+{"id": 98, "category": "slang", "en": "Big W for the devs—they actually listened to the community feedback."}
+{"id": 99, "category": "slang", "en": "Nah, that's a massive L, I forgot to save before closing the editor."}
+{"id": 100, "category": "slang", "en": "Catch you later, man—ping me whenever you're down to run a few games."}

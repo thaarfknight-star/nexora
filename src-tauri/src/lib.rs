@@ -11,6 +11,7 @@ pub mod lyrics;
 pub mod media;
 pub mod nexora_mt;
 pub mod notifications;
+pub mod offline_pipeline;
 mod persian_g2p;
 pub mod settings;
 pub mod stats;
@@ -237,6 +238,8 @@ pub fn run() {
             translator::get_translate_api_key_status,
             translator::test_translate_provider,
             translator::evaluate_translation_samples,
+            offline_pipeline::get_offline_pipeline_status,
+            offline_pipeline::download_verified_offline_model,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Nexora Tauri application")
