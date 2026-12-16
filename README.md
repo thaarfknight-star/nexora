@@ -180,3 +180,12 @@ at your option (`MIT OR Apache-2.0`). See [COPYRIGHT](COPYRIGHT) and [THIRD_PART
 <p align="center">
   <a href="https://github.com/thaarfknight-star/nexora/stargazers"><img src="docs/media/star-history.svg" alt="NEXORA Star History" width="680"></a>
 </p>
+
+---
+
+## More Open-Source Apps by Me
+
+| App | Description |
+| --- | --- |
+| **[Nodera](https://github.com/thaarfknight-star/nodera)** | Open-source 2D/3D network topology, CAD drafting & CCTV FOV planner (Visio alternative in Rust + WebGL2) |
+| **[Notera](https://github.com/thaarfknight-star/notera)** | Fast, 100% offline-first encrypted OneNote alternative for Windows with Surface Pen & SQLite FTS5 |
