@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/media/social-preview.png" alt="Nexora Preview" width="100%" />
+</p>
+
+<p align="center">
   <img src="src/assets/wordmark.png" alt="NEXORA 2.0 — Adaptive Desktop Control Environment" width="420">
 </p>
 
